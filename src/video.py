@@ -182,14 +182,15 @@ def draw_head(img, cx, cy, s, *, skin=SKIN, smile=0.0, blink=0.0, brow=0.0,
         pen.poly([(-150, 320), (-128, 150), (-78, 120), (-26, 108), (26, 108), (78, 120), (128, 150), (150, 320)], sk["base"])
         pen.poly([(-128, 150), (-78, 120), (-66, 124), (-112, 168), (-124, 320), (-150, 320)], sk["shade"])
         pen.poly([(92, 128), (128, 150), (150, 320), (124, 320)], sk["shade"])
-        pen.poly([(-102, 320), (-94, 190), (-72, 126), (-52, 120), (-42, 156), (-18, 172), (18, 172), (42, 156),
-                  (52, 120), (72, 126), (94, 190), (102, 320)], L(BLK))
-        pen.line([(-72, 126), (-94, 190), (-102, 320)], L(BLK_HI), 2)
-        pen.line([(72, 126), (94, 190), (102, 320)], L(BLK_HI), 2)
-        pen.line([(-42, 156), (-18, 172), (18, 172), (42, 156)], L(BLK_HI), 2)
-        pen.rect(-23, 55, 23, 118, sk["shade"])
+        tank = [(-106, 320), (-98, 196), (-84, 152), (-66, 116), (-40, 112), (-34, 134), (-18, 146), (18, 146),
+                (34, 134), (40, 112), (66, 116), (84, 152), (98, 196), (106, 320)]
+        pen.poly(tank, L(BLK))
+        pen.line([(-66, 116), (-84, 152), (-98, 196), (-106, 320)], L(BLK_HI), 2)
+        pen.line([(66, 116), (84, 152), (98, 196), (106, 320)], L(BLK_HI), 2)
+        pen.line([(-40, 112), (-34, 134), (-18, 146), (18, 146), (34, 134), (40, 112)], L(BLK_HI), 2)
+        pen.rect(-23, 55, 23, 114, sk["shade"])
         pen.poly([(-23, 80), (23, 80), (23, 95), (0, 104), (-23, 95)], sk["deep"])
-        pen.poly([(-40, 118), (40, 118), (16, 170), (-16, 170)], sk["shade"])
+        pen.poly([(-36, 113), (36, 113), (18, 144), (-18, 144)], sk["shade"])
     elif body:
         # camisa / ombros
         pen.poly([(-150, 320), (-128, 150), (-78, 120), (-26, 108), (26, 108), (78, 120), (128, 150), (150, 320)], L(shirt))
@@ -230,28 +231,43 @@ def draw_head(img, cx, cy, s, *, skin=SKIN, smile=0.0, blink=0.0, brow=0.0,
     pen.ell(40, -8, 56, 28, sk["shade"])
     pen.ell(-53, -2, -45, 20, sk["deep"])
     pen.ell(45, -2, 53, 20, sk["deep"])
-    # cabeça (sombra + base + luz)
-    pen.ell(-47, -76, 47, 62, sk["shade"])
-    pen.poly([(-44, 12), (-36, 56), (-17, 78), (0, 82), (17, 78), (36, 56), (44, 12)], sk["shade"])
-    pen.ell(-44, -74, 40, 58, sk["base"])
-    pen.poly([(-41, 12), (-33, 54), (-16, 75), (0, 79), (14, 75), (31, 54), (38, 12)], sk["base"])
+    # cabeça: um contorno só, simétrico (crânio + maxilar)
+    JAW_O = [(-46, 4), (-42, 44), (-29, 66), (-14, 79), (0, 83), (14, 79), (29, 66), (42, 44), (46, 4)]
+    JAW = [(-44, 4), (-40, 43), (-28, 64), (-13, 77), (0, 81), (13, 77), (28, 64), (40, 43), (44, 4)]
+    pen.ell(-48, -78, 48, 64, sk["shade"])
+    pen.poly(JAW_O, sk["shade"])
+    pen.ell(-46, -76, 46, 62, sk["base"])
+    pen.poly(JAW, sk["base"])
+    # sombra lateral suave do lado direito da imagem
+    pen.poly([(40, -30), (45, -10), (44, 4), (40, 43), (34, 54), (36, 40), (39, 4), (39, -10)], mix(sk["base"], sk["shade"], 0.5))
     pen.ell(-30, -62, 12, -30, sk["hi"])
     pen.ell(-36, 10, -24, 20, mix(sk["base"], sk["hi"], 0.45))
-    pen.ell(16, 10, 26, 19, mix(sk["base"], sk["hi"], 0.45))
+    pen.ell(24, 10, 36, 20, mix(sk["base"], sk["hi"], 0.45))
 
-    # barba
-    pen.poly([(-46, 4), (-42, 40), (-28, 66), (-13, 78), (0, 83), (13, 78), (28, 66), (42, 40), (46, 4),
-              (38, 18), (33, 36), (24, 48), (14, 47), (-14, 47), (-24, 48), (-33, 36), (-38, 18)], mix(sk["shade"], BEARD, 0.38))
+    # barba: segue exatamente a linha do maxilar, sem passar dela
+    beard_in = [(37, 16), (32, 34), (23, 46), (12, 49), (-12, 49), (-23, 46), (-32, 34), (-37, 16)]
+    beard_poly = JAW + beard_in
+    pen.poly(beard_poly, mix(sk["shade"], BEARD, 0.38))
+    pen.line(JAW[1:-1], mix(sk["shade"], BEARD, 0.5), 1)
+
+    def inside(x, y, poly=beard_poly):
+        c = False
+        for i in range(len(poly)):
+            (x1, y1), (x2, y2) = poly[i], poly[i - 1]
+            if (y1 > y) != (y2 > y) and x < x1 + (y - y1) * (x2 - x1) / (y2 - y1):
+                c = not c
+        return c
+
     rnd = random.Random(3)
-    for _ in range(int(70 * s)):
+    for _ in range(int(90 * s)):
         x = rnd.uniform(-40, 40)
-        y = rnd.uniform(22, 76)
-        edge = 44 - max(0, y - 40) * 1.0
-        if abs(x) < edge - 3 and (abs(x) > 30 - (y - 22) * 0.2 or y > 50):
+        y = rnd.uniform(10, 78)
+        # pontos de barba só bem dentro da área (2 px de margem)
+        if all(inside(x + dx, y + dy) for dx, dy in ((-2, 0), (2, 0), (0, -2), (0, 2))):
             pen.dot(x, y, mix(sk["shade"], BEARD, 0.62))
-    # costeletas
-    pen.poly([(-48, -22), (-42, -22), (-40, 10), (-46, 10)], mix(sk["shade"], BEARD, 0.5))
-    pen.poly([(48, -22), (42, -22), (40, 10), (46, 10)], mix(sk["shade"], BEARD, 0.5))
+    # costeletas, dentro do contorno da cabeça
+    pen.poly([(-44, -22), (-38, -22), (-37, 6), (-44, 6)], mix(sk["shade"], BEARD, 0.5))
+    pen.poly([(44, -22), (38, -22), (37, 6), (44, 6)], mix(sk["shade"], BEARD, 0.5))
 
     # boca
     mouth_y = 45
