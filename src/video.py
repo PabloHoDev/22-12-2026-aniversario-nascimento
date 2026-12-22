@@ -256,27 +256,40 @@ def draw_head(img, cx, cy, s, *, skin=SKIN, smile=0.0, blink=0.0, brow=0.0,
     pen.ell(40, -8, 56, 28, sk["shade"])
     pen.ell(-53, -2, -45, 20, sk["deep"])
     pen.ell(45, -2, 53, 20, sk["deep"])
-    # cabeça: um contorno só, simétrico (crânio + maxilar)
-    JAW_O = [(-48, 0), (-47, 47), (-40, 66), (-26, 78), (-14, 83), (14, 83), (26, 78), (40, 66), (47, 47), (48, 0)]
-    JAW = [(-46, 0), (-45, 46), (-38, 64), (-25, 76), (-13, 81), (13, 81), (25, 76), (38, 64), (45, 46), (46, 0)]
+    # cabeça: crânio quadrado e queixo afinando até uma ponta arredondada (como no modelo aprovado)
+    JAW_O = [(-48, 0), (-47, 40), (-42, 57), (-32, 71), (-18, 82), (-8, 87), (0, 88), (8, 87), (18, 82), (32, 71),
+             (42, 57), (47, 40), (48, 0)]
+    JAW = [(-46, 0), (-45, 40), (-40, 56), (-30, 70), (-17, 80), (-7, 85), (0, 86), (7, 85), (17, 80), (30, 70),
+           (40, 56), (45, 40), (46, 0)]
     pen.rrect(-48, -80, 48, 30, 20, sk["shade"])
     pen.poly(JAW_O, sk["shade"])
     pen.rrect(-46, -78, 46, 30, 18, sk["base"])
     pen.poly(JAW, sk["base"])
     # sombra lateral suave do lado direito da imagem
-    pen.poly([(41, -30), (46, -10), (46, 0), (45, 47), (39, 58), (40, 40), (41, 4), (41, -10)], mix(sk["base"], sk["shade"], 0.5))
+    pen.poly([(41, -30), (46, -10), (46, 0), (45, 40), (40, 52), (40, 40), (41, 4), (41, -10)], mix(sk["base"], sk["shade"], 0.5))
     pen.ell(-30, -62, 12, -30, sk["hi"])
-    pen.ell(-36, 10, -24, 20, mix(sk["base"], sk["hi"], 0.45))
-    pen.ell(24, 10, 36, 20, mix(sk["base"], sk["hi"], 0.45))
+    pen.ell(-36, 8, -24, 18, mix(sk["base"], sk["hi"], 0.45))
+    pen.ell(24, 8, 36, 18, mix(sk["base"], sk["hi"], 0.45))
 
     # sombra do queixo no pescoço
     if body:
-        pen.poly([(-22, 82), (22, 82), (22, 90), (12, 95), (-12, 95), (-22, 90)], sk["deep"])
-    # barba: segue exatamente a linha do maxilar, sem passar dela
-    beard_in = [(40, 16), (35, 34), (25, 46), (12, 49), (-12, 49), (-25, 46), (-35, 34), (-40, 16)]
-    beard_poly = JAW + beard_in
-    pen.poly(beard_poly, mix(sk["shade"], BEARD, 0.38))
-    pen.line(JAW[1:-1], mix(sk["shade"], BEARD, 0.5), 1)
+        pen.poly([(-24, 76), (24, 76), (10, 92), (0, 96), (-10, 92)], sk["deep"])
+
+    # barba cheia e contínua: uma área só, das costeletas ao queixo, sem falhas
+    beard_in = [(41, -22), (41, 4), (38, 18), (32, 30), (24, 38), (16, 41), (-16, 41), (-24, 38), (-32, 30),
+                (-38, 18), (-41, 4), (-41, -22)]
+    beard_poly = [(-46, -22)] + JAW + [(46, -22)] + beard_in
+    edge = mix(sk["shade"], BEARD, 0.42)   # borda de cima, mais rala (degradê)
+    full = mix(sk["shade"], BEARD, 0.58)   # corpo da barba
+    pen.poly(beard_poly, edge)
+    inner = [(-44, -18)] + [(x * 0.97, y - 1.5) for x, y in JAW] + [(44, -18), (39, -18), (39, 6), (35, 21), (29, 33),
+             (21, 42), (14, 45), (-14, 45), (-21, 42), (-29, 33), (-35, 21), (-39, 6), (-39, -18)]
+    pen.poly(inner, full)
+    # queixo um pouco mais escuro (barba mais densa), ainda sutil
+    pen.poly([(-20, 50), (20, 50), (24, 66), (17, 78), (7, 83), (0, 84), (-7, 83), (-17, 78), (-24, 66)], mix(sk["shade"], BEARD, 0.64))
+    pen.poly([(-3, 50), (3, 50), (1, 56), (-1, 56)], mix(sk["shade"], BEARD, 0.74))
+    # contorno do maxilar
+    pen.line(JAW[1:-1], mix(sk["shade"], BEARD, 0.72), 1)
 
     def inside(x, y, poly=beard_poly):
         c = False
@@ -286,24 +299,14 @@ def draw_head(img, cx, cy, s, *, skin=SKIN, smile=0.0, blink=0.0, brow=0.0,
                 c = not c
         return c
 
+    # textura de fios distribuída por igual (grade com variação), sem buracos
     rnd = random.Random(3)
-    for _ in range(int(90 * s)):
-        x = rnd.uniform(-40, 40)
-        y = rnd.uniform(10, 78)
-        # pontos de barba só bem dentro da área (2 px de margem)
-        if all(inside(x + dx, y + dy) for dx, dy in ((-2, 0), (2, 0), (0, -2), (0, 2))):
-            pen.dot(x, y, mix(sk["shade"], BEARD, 0.62))
-    # cavanhaque: mais cheio no queixo e em volta da boca, como na foto
-    goat = mix(sk["shade"], BEARD, 0.56)
-    pen.poly([(-21, 42), (-25, 56), (-28, 70), (-25, 76), (-13, 81), (13, 81), (25, 76), (28, 70), (25, 56), (21, 42)],
-             mix(sk["shade"], BEARD, 0.47))
-    pen.poly([(-17, 43), (-21, 56), (-23, 70), (-13, 79), (13, 79), (23, 70), (21, 56), (17, 43)], goat)
-    pen.poly([(-3, 53), (3, 53), (1, 58), (-1, 58)], mix(sk["shade"], BEARD, 0.7))
-    # volume: luz bem leve no meio do queixo
-    pen.poly([(-7, 67), (7, 67), (5, 71), (-5, 71)], mix(goat, sk["base"], 0.14))
-    # costeletas, dentro do contorno da cabeça
-    pen.poly([(-46, -22), (-40, -22), (-40, 6), (-46, 6)], mix(sk["shade"], BEARD, 0.5))
-    pen.poly([(46, -22), (40, -22), (40, 6), (46, 6)], mix(sk["shade"], BEARD, 0.5))
+    step = 7 if s >= 0.9 else (9 if s >= 0.6 else 12)
+    for gy in range(-18, 86, step):
+        for gx in range(-44, 45, step):
+            x, y = gx + rnd.uniform(-2, 2), gy + rnd.uniform(-2, 2)
+            if all(inside(x + dx, y + dy) for dx, dy in ((-2, 0), (2, 0), (0, -2), (0, 2))):
+                pen.dot(x, y, mix(sk["shade"], BEARD, 0.74))
 
     # boca
     mouth_y = 45
