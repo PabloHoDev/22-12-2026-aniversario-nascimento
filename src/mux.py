@@ -20,6 +20,6 @@ for v, base in NAMES.items():
     for audio, suf in ((f"audio-{v}-efeitos.wav", "para-sign-of-the-times"), (f"audio-{v}-completo.wav", "trilha-original")):
         name = f"{base}-{suf}.mp4"
         subprocess.run([FF, "-v", "error", "-y", "-i", video, "-i", os.path.join(OUT, audio),
-                        "-c:v", "copy", "-c:a", "aac", "-b:a", "256k", "-shortest", "-movflags", "+faststart",
+                        "-c:v", "copy", "-bsf:v", "h264_metadata=colour_primaries=1:transfer_characteristics=1:matrix_coefficients=1", "-c:a", "aac", "-b:a", "256k", "-shortest", "-movflags", "+faststart",
                         os.path.join(DST, name)], check=True)
         print("ok", name)
