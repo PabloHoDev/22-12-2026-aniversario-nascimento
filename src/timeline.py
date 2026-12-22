@@ -20,8 +20,8 @@ def build(v):
     """
     assert v in VERSIONS
     sc = [
-        ("ext", 9.0, {}, [(1.8, 8.8, "Mais uma madrugada trabalhando.", "low")]),
-        ("room", 7.0, {}, [(1.2, 6.8, "Até que eu olhei o relógio...", "low")]),
+        ("ext", 9.0, {}, [(4.7, 8.8, "Mais uma madrugada trabalhando.", "top")]),
+        ("room", 7.0, {}, [(1.2, 6.8, "Até que eu olhei o relógio...", "top")]),
         ("clock", 5.5, {}, [(1.8, 5.4, "03:00. Já era 22 de dezembro.", "top")]),
         ("face", 12.0, {}, [(1.0, 5.6, "Era aniversário da minha mãe.", "low"),
                             (6.1, 11.8, "Tudo o que eu sou começou com ela.", "low")]),

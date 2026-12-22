@@ -121,6 +121,10 @@ class Pen:
         a, b = self.p(x0, y0), self.p(x1, y1)
         self.d.rectangle([a, (max(a[0], b[0]), max(a[1], b[1]))], fill=c)
 
+    def rrect(self, x0, y0, x1, y1, r, c):
+        a, b = self.p(x0, y0), self.p(x1, y1)
+        self.d.rounded_rectangle([a, b], radius=max(1, int(round(r * self.s))), fill=c)
+
     def line(self, pts, c, w=1):
         self.d.line([self.p(x, y) for x, y in pts], fill=c, width=max(1, int(round(w * self.s))))
 
@@ -232,20 +236,20 @@ def draw_head(img, cx, cy, s, *, skin=SKIN, smile=0.0, blink=0.0, brow=0.0,
     pen.ell(-53, -2, -45, 20, sk["deep"])
     pen.ell(45, -2, 53, 20, sk["deep"])
     # cabeça: um contorno só, simétrico (crânio + maxilar)
-    JAW_O = [(-46, 4), (-42, 44), (-29, 66), (-14, 79), (0, 83), (14, 79), (29, 66), (42, 44), (46, 4)]
-    JAW = [(-44, 4), (-40, 43), (-28, 64), (-13, 77), (0, 81), (13, 77), (28, 64), (40, 43), (44, 4)]
-    pen.ell(-48, -78, 48, 64, sk["shade"])
+    JAW_O = [(-48, 0), (-47, 48), (-39, 68), (-21, 80), (0, 83), (21, 80), (39, 68), (47, 48), (48, 0)]
+    JAW = [(-46, 0), (-45, 47), (-37, 66), (-20, 78), (0, 81), (20, 78), (37, 66), (45, 47), (46, 0)]
+    pen.rrect(-48, -80, 48, 30, 20, sk["shade"])
     pen.poly(JAW_O, sk["shade"])
-    pen.ell(-46, -76, 46, 62, sk["base"])
+    pen.rrect(-46, -78, 46, 30, 18, sk["base"])
     pen.poly(JAW, sk["base"])
     # sombra lateral suave do lado direito da imagem
-    pen.poly([(40, -30), (45, -10), (44, 4), (40, 43), (34, 54), (36, 40), (39, 4), (39, -10)], mix(sk["base"], sk["shade"], 0.5))
+    pen.poly([(41, -30), (46, -10), (46, 0), (45, 47), (39, 58), (40, 40), (41, 4), (41, -10)], mix(sk["base"], sk["shade"], 0.5))
     pen.ell(-30, -62, 12, -30, sk["hi"])
     pen.ell(-36, 10, -24, 20, mix(sk["base"], sk["hi"], 0.45))
     pen.ell(24, 10, 36, 20, mix(sk["base"], sk["hi"], 0.45))
 
     # barba: segue exatamente a linha do maxilar, sem passar dela
-    beard_in = [(37, 16), (32, 34), (23, 46), (12, 49), (-12, 49), (-23, 46), (-32, 34), (-37, 16)]
+    beard_in = [(40, 16), (35, 34), (25, 46), (12, 49), (-12, 49), (-25, 46), (-35, 34), (-40, 16)]
     beard_poly = JAW + beard_in
     pen.poly(beard_poly, mix(sk["shade"], BEARD, 0.38))
     pen.line(JAW[1:-1], mix(sk["shade"], BEARD, 0.5), 1)
@@ -266,8 +270,8 @@ def draw_head(img, cx, cy, s, *, skin=SKIN, smile=0.0, blink=0.0, brow=0.0,
         if all(inside(x + dx, y + dy) for dx, dy in ((-2, 0), (2, 0), (0, -2), (0, 2))):
             pen.dot(x, y, mix(sk["shade"], BEARD, 0.62))
     # costeletas, dentro do contorno da cabeça
-    pen.poly([(-44, -22), (-38, -22), (-37, 6), (-44, 6)], mix(sk["shade"], BEARD, 0.5))
-    pen.poly([(44, -22), (38, -22), (37, 6), (44, 6)], mix(sk["shade"], BEARD, 0.5))
+    pen.poly([(-46, -22), (-40, -22), (-40, 6), (-46, 6)], mix(sk["shade"], BEARD, 0.5))
+    pen.poly([(46, -22), (40, -22), (40, 6), (46, 6)], mix(sk["shade"], BEARD, 0.5))
 
     # boca
     mouth_y = 45
@@ -346,7 +350,7 @@ def draw_head(img, cx, cy, s, *, skin=SKIN, smile=0.0, blink=0.0, brow=0.0,
         pen.rect(10, -11, 17, -9, "#e6eef8")
 
     # cabelo
-    pen.poly([(-50, -14), (-52, -46), (-44, -74), (-26, -88), (0, -93), (26, -89), (44, -76), (52, -46), (50, -14),
+    pen.poly([(-50, -14), (-52, -50), (-50, -76), (-34, -90), (0, -94), (34, -90), (50, -77), (52, -50), (50, -14),
               (44, -26), (40, -46), (26, -55), (14, -57), (0, -55), (-14, -57), (-28, -54), (-40, -44), (-44, -22)], HAIR)
     for i, (a, b) in enumerate([(-34, -80), (-14, -88), (8, -88), (28, -80)]):
         pen.line([(a, b + 6), (a + 8, b), (a + 18, b + 2)], HAIR_HI, 2)
@@ -665,8 +669,9 @@ def window_closeup(t):
     d.rectangle([122, cy + 14, 148, cy + 30], fill=sil)
     d.ellipse([cx - 32, cy - 34, cx - 22, cy - 12], fill=sil)
     d.ellipse([cx + 22, cy - 34, cx + 32, cy - 12], fill=sil)
-    d.ellipse([cx - 28, cy - 58, cx + 28, cy + 18], fill=sil)
-    d.arc([cx - 28, cy - 58, cx + 28, cy + 18], 190, 350, fill=rim)
+    d.rounded_rectangle([cx - 28, cy - 58, cx + 28, cy + 18], radius=11, fill=rim)
+    d.rounded_rectangle([cx - 27, cy - 57, cx + 27, cy + 18], radius=10, fill=sil)
+    d.rectangle([cx - 28, cy - 30, cx + 28, cy + 18], fill=sil)
     d.line([(cx - 30, cy - 30), (cx - 26, cy - 22)], fill="#000000", width=2)
     d.line([(cx + 30, cy - 30), (cx + 26, cy - 22)], fill="#000000", width=2)
     # moldura da janela por cima
@@ -767,12 +772,18 @@ def room_back(t, typing=True):
     d.rectangle([118, oy + 18, 152, oy + 42], fill=SKIN["shade"])
     d.ellipse([ox - 36, oy - 46, ox - 26, oy - 22], fill=SKIN["shade"])
     d.ellipse([ox + 26, oy - 46, ox + 36, oy - 22], fill=SKIN["shade"])
-    d.ellipse([ox - 32, oy - 70, ox + 32, oy + 22], fill=HAIR)
+    # luz de monitor na borda do cabelo (cabeça mais quadrada)
+    # nuca (pele) por baixo do cabelo
+    d.polygon([(ox - 26, oy - 2), (ox + 26, oy - 2), (ox + 19, oy + 24), (ox - 19, oy + 24)], fill=SKIN["shade"])
+    d.rounded_rectangle([ox - 32, oy - 70, ox + 32, oy + 6], radius=14, fill="#3a6a9a")
+    d.rounded_rectangle([ox - 31, oy - 69, ox + 31, oy + 6], radius=13, fill=HAIR)
+    d.rectangle([ox - 32, oy - 40, ox + 32, oy - 4], fill=HAIR)
+    # corte degradê na nuca: termina reto, um pouco mais estreito
+    d.polygon([(ox - 32, oy - 4), (ox + 32, oy - 4), (ox + 26, oy + 8), (ox - 26, oy + 8)], fill=HAIR)
+    d.line([(ox - 25, oy + 9), (ox + 25, oy + 9)], fill=mix(HAIR, SKIN["shade"], 0.5))
     for a in range(5):
-        d.arc([ox - 28 + a * 3, oy - 66 + a * 2, ox + 28 - a * 3, oy + 10], 200, 330, fill=HAIR_HI)
-    # luz de monitor na borda do cabelo
-    d.arc([ox - 32, oy - 70, ox + 32, oy + 22], 220, 320, fill="#3a6a9a")
-    d.ellipse([ox - 2, oy + 14, ox + 2, oy + 18], fill=SKIN["deep"])
+        y = oy - 62 + a * 6
+        d.line([(ox - 22 + a * 2, y), (ox + 22 - a * 2, y)], fill=HAIR_HI)
     d.line([(ox - 33, oy - 40), (ox - 30, oy - 30)], fill="#121216", width=2)
     d.line([(ox + 33, oy - 40), (ox + 30, oy - 30)], fill="#121216", width=2)
     return img
