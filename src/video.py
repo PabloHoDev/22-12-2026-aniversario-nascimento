@@ -138,6 +138,8 @@ BEARD = "#241915"
 NAVY = "#1c2547"
 NAVY_HI = "#2c3a6c"
 NAVY_DK = "#121831"
+BLK = "#17171b"
+BLK_HI = "#2e2e36"
 
 random.seed(7)
 
@@ -162,7 +164,7 @@ def lit(c, k, tint="#5fd0ff"):
 def draw_head(img, cx, cy, s, *, skin=SKIN, smile=0.0, blink=0.0, brow=0.0,
               look=(0, 0), glisten=0.0, tear=None, glasses="slim", shirt=NAVY,
               shirt_hi=NAVY_HI, collar=True, light=0.0, phone_hands=False,
-              laugh=0.0, body=True, tee=False, emblem=False):
+              laugh=0.0, body=True, tee=False, emblem=False, top="shirt"):
     """Pablo (e, com glasses='big' e outra camisa, o Jarde).
 
     Coordenadas locais: cabeça ~94 de largura com s=1, centro no olho.
@@ -171,7 +173,24 @@ def draw_head(img, cx, cy, s, *, skin=SKIN, smile=0.0, blink=0.0, brow=0.0,
     L = lambda c: lit(c, light)  # noqa: E731
     sk = {k: L(v) for k, v in skin.items()}
 
-    if body:
+    if top == "polo":
+        shirt, shirt_hi, collar = BLK, BLK_HI, False
+    if tee:
+        top = "tee"
+    if body and top == "tank":
+        # regata preta: ombros e braços à mostra
+        pen.poly([(-150, 320), (-128, 150), (-78, 120), (-26, 108), (26, 108), (78, 120), (128, 150), (150, 320)], sk["base"])
+        pen.poly([(-128, 150), (-78, 120), (-66, 124), (-112, 168), (-124, 320), (-150, 320)], sk["shade"])
+        pen.poly([(92, 128), (128, 150), (150, 320), (124, 320)], sk["shade"])
+        pen.poly([(-102, 320), (-94, 190), (-72, 126), (-52, 120), (-42, 156), (-18, 172), (18, 172), (42, 156),
+                  (52, 120), (72, 126), (94, 190), (102, 320)], L(BLK))
+        pen.line([(-72, 126), (-94, 190), (-102, 320)], L(BLK_HI), 2)
+        pen.line([(72, 126), (94, 190), (102, 320)], L(BLK_HI), 2)
+        pen.line([(-42, 156), (-18, 172), (18, 172), (42, 156)], L(BLK_HI), 2)
+        pen.rect(-23, 55, 23, 118, sk["shade"])
+        pen.poly([(-23, 80), (23, 80), (23, 95), (0, 104), (-23, 95)], sk["deep"])
+        pen.poly([(-40, 118), (40, 118), (16, 170), (-16, 170)], sk["shade"])
+    elif body:
         # camisa / ombros
         pen.poly([(-150, 320), (-128, 150), (-78, 120), (-26, 108), (26, 108), (78, 120), (128, 150), (150, 320)], L(shirt))
         pen.poly([(-128, 150), (-78, 120), (-60, 125), (-108, 165), (-120, 320), (-150, 320)], L(mix(shirt, "#000000", 0.3)))
@@ -191,6 +210,13 @@ def draw_head(img, cx, cy, s, *, skin=SKIN, smile=0.0, blink=0.0, brow=0.0,
                 for rx, ch in enumerate(row):
                     if ch in cmap:
                         pen.rect(52 + rx * 3.4, 150 + ry * 3.4, 52 + rx * 3.4 + 3.0, 150 + ry * 3.4 + 3.0, cmap[ch])
+        if top == "polo":
+            pen.poly([(-12, 108), (0, 132), (12, 108)], sk["shade"])
+            pen.poly([(-32, 102), (-6, 130), (-36, 124)], L(BLK_HI))
+            pen.poly([(32, 102), (6, 130), (36, 124)], L(BLK_HI))
+            pen.line([(0, 132), (0, 192)], L("#0c0c0f"), 2)
+            for by in (150, 172):
+                pen.rect(-2, by, 2, by + 3, L("#3a3a44"))
         if collar:
             pen.poly([(-15, 108), (0, 140), (15, 108)], sk["shade"])
             pen.poly([(-30, 104), (-4, 142), (-38, 130), (-30, 104)], L(shirt_hi))
@@ -325,14 +351,17 @@ def draw_head(img, cx, cy, s, *, skin=SKIN, smile=0.0, blink=0.0, brow=0.0,
             pen.dot(tx - 1, ty - 1, mix(sk["base"], "#ffffff", alpha))
 
     if phone_hands:
-        draw_phone_hands(img, cx, cy, s, sk, shirt)
+        draw_phone_hands(img, cx, cy, s, sk, shirt, bare=(top == "polo"))
 
 
-def draw_phone_hands(img, cx, cy, s, sk, shirt, glow="#8fd8ff"):
+def draw_phone_hands(img, cx, cy, s, sk, shirt, glow="#8fd8ff", bare=False):
     pen = Pen(img, cx, cy, s)
     # antebraços
-    pen.poly([(-150, 320), (-128, 260), (-50, 205), (-30, 225), (-100, 320)], mix(shirt, "#000000", 0.15))
-    pen.poly([(150, 320), (128, 260), (50, 205), (30, 225), (100, 320)], mix(shirt, "#000000", 0.2))
+    pen.poly([(-150, 320), (-128, 260), (-50, 205), (-30, 225), (-100, 320)], sk["base"] if bare else mix(shirt, "#000000", 0.15))
+    pen.poly([(150, 320), (128, 260), (50, 205), (30, 225), (100, 320)], sk["shade"] if bare else mix(shirt, "#000000", 0.2))
+    if bare:
+        pen.poly([(-150, 320), (-138, 280), (-112, 300), (-118, 320)], BLK)
+        pen.poly([(150, 320), (138, 280), (112, 300), (118, 320)], BLK)
     # celular
     pen.poly([(-26, 150), (26, 150), (30, 238), (-30, 238)], "#101117")
     pen.poly([(-22, 155), (22, 155), (25, 232), (-25, 232)], glow)
@@ -709,13 +738,16 @@ def room_back(t, typing=True):
     tp = (math.sin(t * 17) > 0.3) if typing else False
     ox = 135
     oy = 352 + bob
-    d.polygon([(20, LH), (40, 420), (84, 398), (118, 390), (152, 390), (186, 398), (230, 420), (250, LH)], fill=NAVY)
-    d.polygon([(40, 420), (84, 398), (96, 404), (56, 432), (46, LH), (20, LH)], fill=NAVY_DK)
-    d.polygon([(230, 420), (186, 398), (174, 404), (214, 432), (224, LH), (250, LH)], fill=NAVY_DK)
-    d.polygon([(112, 390), (158, 390), (150, 402), (120, 402)], fill=NAVY_HI)
+    d.polygon([(20, LH), (40, 420), (84, 398), (118, 390), (152, 390), (186, 398), (230, 420), (250, LH)], fill=SKIN["shade"])
+    d.polygon([(40, 420), (84, 398), (92, 402), (56, 432), (46, LH), (20, LH)], fill=SKIN["deep"])
+    d.polygon([(230, 420), (186, 398), (178, 402), (214, 432), (224, LH), (250, LH)], fill=SKIN["deep"])
+    # regata preta (costas e alças)
+    d.polygon([(66, LH), (72, 430), (96, 398), (110, 396), (120, 408), (150, 408), (160, 396), (174, 398), (198, 430), (204, LH)], fill=BLK)
+    d.line([(96, 398), (72, 430), (66, LH)], fill=BLK_HI)
+    d.line([(174, 398), (198, 430), (204, LH)], fill=BLK_HI)
     # braços para o teclado
-    d.polygon([(46, 432 + (1 if tp else 0)), (76, 400), (92, 392), (88, 412), (60, 448)], fill=NAVY_DK)
-    d.polygon([(224, 432 + (0 if tp else 1)), (194, 400), (178, 392), (182, 412), (210, 448)], fill=NAVY_DK)
+    d.polygon([(46, 432 + (1 if tp else 0)), (76, 400), (92, 392), (88, 412), (60, 448)], fill=SKIN["shade"])
+    d.polygon([(224, 432 + (0 if tp else 1)), (194, 400), (178, 392), (182, 412), (210, 448)], fill=SKIN["shade"])
     d.rectangle([118, oy + 18, 152, oy + 42], fill=SKIN["shade"])
     d.ellipse([ox - 36, oy - 46, ox - 26, oy - 22], fill=SKIN["shade"])
     d.ellipse([ox + 26, oy - 46, ox + 36, oy - 22], fill=SKIN["shade"])
@@ -791,7 +823,7 @@ def scene_face(t, u):
     smile = ease_io(P(u, 1.9, 3.3))
     blink = 1.0 if (1.75 < u < 1.88) or (7.6 < u < 7.72) else 0.0
     look = (2, 2) if u < 0.7 else (0, 0)
-    draw_head(img, 135, 200 - push, 1.18 + push * 0.004, smile=smile, blink=blink, brow=brow, look=look, light=light,
+    draw_head(img, 135, 200 - push, 1.18 + push * 0.004, smile=smile, blink=blink, brow=brow, look=look, light=light, top="tank",
               glisten=ease(P(u, 2.6, 3.6)))
     # reflexo de código no rosto
     lay = Image.new("RGBA", (LW, LH), (0, 0, 0, 0))
@@ -916,7 +948,7 @@ def scene_phone(t, u, clock="07:41", note="Ele nasceu!"):
     d.ellipse([40 + shake, 330 + rise, 90 + shake, 470 + rise], fill=SKIN["base"])
     d.ellipse([186 + shake, 300 + rise, 214 + shake, 350 + rise], fill=SKIN["shade"])
     d.ellipse([190 + shake, 340 + rise, 218 + shake, 390 + rise], fill=SKIN["shade"])
-    d.polygon([(30, LH), (60, 420 + rise), (110, 470 + rise), (120, LH)], fill=NAVY)
+    d.polygon([(30, LH), (60, 420 + rise), (110, 470 + rise), (120, LH)], fill=SKIN["shade"])
     texts = []
     sy = (y0 + 50) * S
     texts.append(("text", clock, (x0 + x1) // 2 * S, sy, 112, "#ffffff"))
@@ -992,7 +1024,7 @@ def send_scene(t, u, msg, to, f_size, type_dur, hold=2.5, yellow=False):
     d.rectangle([205, 60, 207, 200], fill="#ffffff")
     smile = 0.55 + 0.35 * ease(P(u, 0.6, 1.6))
     blink = 1.0 if 2.3 < u < 2.42 else 0.0
-    draw_head(img, 135, 330, 0.62, smile=smile, blink=blink, look=(0, 3), light=0.0, phone_hands=True)
+    draw_head(img, 135, 330, 0.62, smile=smile, blink=blink, look=(0, 3), light=0.0, phone_hands=True, top="polo")
     texts = []
     f = font(f_size, "Medium")
     maxw = 860
