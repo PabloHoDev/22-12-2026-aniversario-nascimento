@@ -17,7 +17,7 @@ import video as V  # noqa: E402
 DST = os.path.join(V.ROOT, "versoes-consolidadas")
 COVERS = {
     "mae": ("capa-homenagem-mae.png", "Feliz aniversário, mãe", None),
-    "ambos": ("capa-homenagem-mae-e-bebe.png", "Um dia, duas comemorações", "Nasceu às 08:36"),
+    "ambos": ("capa-homenagem-mae-e-bebe.png", "Um dia, duas comemorações", "A notícia chegou às 08:36"),
 }
 
 

@@ -21,7 +21,7 @@ Quando minha família vence, eu venço também. ❤️
 Foi aí que caiu a ficha: era aniversário da minha mãe. Sorri sozinho.
 Tudo o que eu sou começou com ela.
 
-Horas depois, às 08:36, outra notícia: o filho do meu amigo de infância tinha acabado de nascer.
+Horas depois, às 08:36, chegou a mensagem: o filho do meu amigo de infância tinha nascido.
 
 Um dia, duas comemorações.
 
@@ -42,7 +42,7 @@ Quando minha família vence, eu venço também. ❤️
 4. Era aniversário da minha mãe.
 5. Tudo o que eu sou começou com ela.
 6. Horas depois...
-7. (só na versão com o bebê) O filho do meu amigo de infância nasceu às 08:36.
+7. (só na versão com o bebê) 08:36, chega a mensagem: o filho dele nasceu!
 8. Balão amarelo para a mãe: Feliz aniversário, mãe! Tenho muito orgulho da senhora. Mais tarde estaremos juntos comemorando.
 9. (só na versão com o bebê) Balão para o Jarde: Einar nasceu no meu aniversário de casamento, 22/12, e o José nasceu no meu aniversário de noivado com a Caroline. Difícil esquecer o aniversário dos dois prodígios kkk
 10. Feliz aniversário, mãe. (versão da mãe) ou Naquele dia, a gente ia comemorar em dobro. (versão com o bebê)

@@ -2,7 +2,7 @@
 
 Versões:
   mae    -> homenagem só para a mãe
-  ambos  -> homenagem para a mãe e para o bebê que nasceu às 08:36
+  ambos  -> homenagem para a mãe e para o bebê (a notícia chegou às 08:36)
 """
 
 MSG_MAE = "Feliz aniversário, mãe! Tenho muito orgulho da senhora. Mais tarde estaremos juntos comemorando."
@@ -25,11 +25,11 @@ def build(v):
         ("clock", 5.5, {}, [(1.8, 5.4, "03:00. Já era 22 de dezembro.", "top")]),
         ("face", 12.0, {}, [(1.0, 5.6, "Era aniversário da minha mãe.", "low"),
                             (6.1, 11.8, "Tudo o que eu sou começou com ela.", "low")]),
-        ("dawn", 5.5, {"end": "07:30" if v == "mae" else "08:41"}, [(0.9, 5.3, "Horas depois...", "top")]),
+        ("dawn", 5.5, {"end": "07:30" if v == "mae" else "08:36"}, [(0.9, 5.3, "Horas depois...", "top")]),
     ]
     if v == "ambos":
-        sc.append(("phone", 8.0, {"clock": "08:41", "note": "Nasceu às 08:36!"},
-                   [(2.0, 7.8, "O filho do meu amigo de infância nasceu às 08:36.", "top")]))
+        sc.append(("phone", 8.0, {"clock": "08:36", "note": "Ele nasceu!"},
+                   [(2.0, 7.8, "08:36, chega a mensagem:\no filho dele nasceu!", "top")]))
     sc += [
         ("send", 7.6, {"to": "Mãe", "msg": MSG_MAE, "f": 50, "type": 3.0, "hold": 3.4, "yellow": True}, []),
         ("mae", 6.0, {}, []),
