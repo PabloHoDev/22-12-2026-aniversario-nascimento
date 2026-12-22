@@ -345,15 +345,18 @@ SC.ext = (() => {
   }
   // meu prédio
   const mb = new THREE.Group(); scene.add(mb);
-  mb.add(mesh(box(10, 40, 8), M(0x22265a, { roughness: 0.85 }), { p: [0, -2, -8], recv: true }));
-  const winMat = new THREE.MeshStandardMaterial({ color: 0x2a3070, roughness: 0.3, metalness: 0.4, emissive: 0x141a48, emissiveIntensity: 0.6 });
-  for (let r = 0; r < 9; r++) for (let c = 0; c < 4; c++) {
+  mb.add(mesh(box(10, 40, 8), M(0x262b60, { roughness: 0.85, emissive: 0x0c0f2a, emissiveIntensity: 1 }), { p: [0, -2, -8], recv: true }));
+  const winMat = new THREE.MeshStandardMaterial({ color: 0x141838, roughness: 0.3, metalness: 0.2, emissive: 0x0a0d26, emissiveIntensity: 0.5 });
+  for (let r = 0; r < 7; r++) for (let c = 0; c < 4; c++) {
     const mine = r === 6 && c === 1;
-    const m = mesh(box(1.4, 1.8, 0.1), mine ? new THREE.MeshStandardMaterial({ color: 0x8fe3ff, emissive: 0x5fd0ff, emissiveIntensity: 2.2 }) : (rnd() < 0.15 ? new THREE.MeshStandardMaterial({ color: 0x4a3a28, emissive: 0xffc070, emissiveIntensity: 0.5 }) : winMat), { p: [-3.3 + c * 2.2, -1 + r * 2.6, -3.95] });
+    const m = mesh(box(1.4, 1.8, 0.1), mine ? new THREE.MeshStandardMaterial({ color: 0x3a8ab8, emissive: 0x4fb8ee, emissiveIntensity: 1.1 }) : (rnd() < 0.15 ? new THREE.MeshStandardMaterial({ color: 0x4a3a28, emissive: 0xffc070, emissiveIntensity: 0.5 }) : winMat), { p: [-3.3 + c * 2.2, -1 + r * 2.6, -3.95] });
     mb.add(m);
     if (mine) {
-      const pl = new THREE.PointLight(0x5fd0ff, 30, 8); pl.position.set(m.position.x, m.position.y, -2.5); mb.add(pl);
-      const sil = mesh(sph(0.32), M(0x0b1230), { p: [m.position.x, m.position.y - 0.35, -3.88], s: [1, 1.2, 0.2] }); mb.add(sil);
+      const pl = new THREE.PointLight(0x5fd0ff, 12, 6); pl.position.set(m.position.x, m.position.y, -2.5); mb.add(pl);
+      const silM = new THREE.MeshBasicMaterial({ color: 0x0b1230 });
+      mb.add(mesh(sph(0.2), silM, { p: [m.position.x - 0.15, m.position.y - 0.05, -3.88], s: [1, 1.15, 0.2] }));
+      mb.add(mesh(cap(0.3, 0.3), silM, { p: [m.position.x - 0.15, m.position.y - 0.62, -3.88], r: [0, 0, Math.PI / 2], s: [1, 1, 0.2] }));
+      mb.add(mesh(box(0.7, 0.45, 0.02), new THREE.MeshBasicMaterial({ color: 0x9fe6ff }), { p: [m.position.x + 0.3, m.position.y - 0.45, -3.87] }));
       SC._myWin = m.position.clone();
     }
   }
@@ -361,7 +364,7 @@ SC.ext = (() => {
   return {
     scene, camera, update(u, t) {
       const k = eio(P(u, 0.3, 6.6));
-      camera.position.set(lerp(2, -0.4, k), lerp(20, 14.6, k), lerp(14, 4.5, k));
+      camera.position.set(lerp(2, -0.6, k), lerp(20, 15.2, k), lerp(14, 8.5, k));
       const look = new THREE.Vector3(lerp(10, SC._myWin.x, k), lerp(32, SC._myWin.y, k), lerp(-60, -4, k));
       camera.lookAt(look);
       stars.material.opacity = 0.7 + 0.3 * Math.sin(t * 3);
