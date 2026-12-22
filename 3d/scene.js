@@ -611,7 +611,6 @@ SC.mae = (() => {
   scene.add(mesh(box(30, 0.2, 12), M(0xe8e4de, { roughness: 0.3 }), { p: [0, -4.6, 0], recv: true }));
   const mom = makePerson({ mom: true, skin: C.momSkin, glasses: 'thin', lips: 0xa92c3b, momTop: true, collar: false, headScale: [0.94, 1.0, 0.95], jawScale: [1.06, 0.84, 0.95], blush: 0.22 });
   scene.add(mom.root);
-  const hearts = Array.from({ length: 5 }, () => { const h = heartMesh(); h.visible = false; scene.add(h); return h; });
   const camera = cam(30);
   return {
     scene, camera, update(u, t) {
@@ -620,7 +619,6 @@ SC.mae = (() => {
       mom.set({ smile, blink: (u > 3.2 && u < 3.34) ? 1 : 0, look: pick > 0.6 ? [0.2, -1.3] : [0, 0], phoneUp: pick });
       mom.head.rotation.set(pick > 0.6 ? 0.22 : 0.05, 0.05 + Math.sin(t * 0.7) * 0.03, smile * 0.05);
       if (u < 0.35) mom.root.position.x = Math.sin(u * 90) * 0.01; else mom.root.position.x = 0;
-      hearts.forEach((h, i) => { const k = (u - 2.5 - i * 0.25); h.visible = k > 0; if (k > 0) { h.position.set(1.6 + i * 0.35, -0.6 + k * 1.1, 1.5); h.rotation.y = t * 2 + i; h.scale.setScalar(0.22 * ease(cl(k * 3))); } });
       camera.position.set(0.0, 1.6, 17); camera.lookAt(0, 0.95, 0);
     },
   };
@@ -738,7 +736,6 @@ function overlay(t) {
     const u = t - a; const k = ease(P(u, 0.9, 1.3)); if (u < 0 || k <= 0) return;
     const b = el('bubble', `<span class="who">Pablo</span>${esc(msg)}`, { opacity: k });
     b.style.bottom = (1920 - 900 - (1 - k) * 40) + 'px';
-    if (reply === 'kkk' && u > 2.6) { const r = el('bubble sent', 'kkkkkkk', { opacity: ease(P(u, 2.6, 2.9)) }); r.style.top = '940px'; r.style.left = '70%'; }
   };
   if (t >= 40.5 && t < 45.2) send(40.5, MSG_MAE, 'Mãe', 2.6);
   if (t >= 45.2 && t < 49.6) recv(45.2, MSG_MAE, 'heart');

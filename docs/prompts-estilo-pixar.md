@@ -140,7 +140,7 @@ Imagem:
 ```
 Movimento:
 ```
-Her phone buzzes, she picks it up, reads, puts her hand on her chest and smiles with emotion, small floating hearts appear.
+Her phone buzzes, she picks it up, reads, puts her hand on her chest and smiles with emotion.
 ```
 
 ### 9. Mensagem para o Jarde: Pablo envia (0:49–0:55, 6 s)
@@ -165,8 +165,6 @@ Movimento:
 ```
 His phone buzzes, he reads it and bursts out laughing, shoulders shaking.
 ```
-Na edição: resposta "kkkkkkk".
-
 ### 11. Final: comemorar em dobro (0:59–1:07, 8 s)
 
 Imagem:

@@ -252,12 +252,9 @@ def sfx():
             bus.add(click(rng.uniform(0.025, 0.045)), tt, 0.5)
             tt += rng.uniform(0.09, 0.16)
         bus.add(sweep(500, 1900, 0.35, 0.09), send, 0.5)
-    # celulares que vibram e respostas
+    # celulares que vibram
     bus.add(buzz(0.35, 0.16), 45.25, 0.5)
     bus.add(buzz(0.35, 0.16), 55.45, 0.5)
-    bus.add(tone(880, 0.3, 0.10, 10), 47.7, 0.5)
-    bus.add(tone(1318.5, 0.4, 0.08, 8), 47.78, 0.5)
-    bus.add(tone(988, 0.25, 0.10, 12), 58.0, 0.5)
     # sino suave na frase final
     bus.add(tone(1174.7, 2.5, 0.07, 1.6), 63.4, 0.4)
     bus.add(tone(1760.0, 2.5, 0.05, 1.8), 63.45, 0.6)

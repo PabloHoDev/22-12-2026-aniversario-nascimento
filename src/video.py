@@ -993,13 +993,6 @@ def recv_scene(t, u, who, msg, f_size, reply):
         by = int(40 + (210 - bh) + (1 - k) * 20)
         bubble(img, texts, bx, by, w_full, lines, f_size, color="#f5f6fa", tail_x=110)
         texts.append(("tag", "Pablo", bx * S + 60, by * S - 34, 30, "#4a4d55"))
-    if reply == "heart" and u > 2.5:
-        kk = ease(P(u, 2.5, 2.8))
-        for i in range(3):
-            hy = 250 - int(((u - 2.5) * 30 + i * 20) % 70)
-            heart(img, 180 + i * 18 - int(i * 6 * kk), hy, 2, "#ff5a7a")
-    if reply == "kkk" and u > 2.6:
-        bubble(img, texts, 150, 250, font(40).getlength("kkkkkkk"), ["kkkkkkk"], 40, color="#d9fdd3", tail_x=170)
     return img, texts
 
 
