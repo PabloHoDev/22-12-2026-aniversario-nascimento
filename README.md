@@ -16,6 +16,13 @@ venço também."*
 - **Áudio sintetizado** (`src/audio.py`): trilha original de piano em Ré maior + efeitos
   (teclado, relógio, notificação, vibração, envio).
 
+## Versões consolidadas
+
+A versão oficial é a **pixel art** (os personagens ficaram mais parecidos), em duas
+homenagens: só para a mãe (`mae`) e para a mãe e o bebê (`ambos`). A linha do tempo das duas
+fica em `src/timeline.py`, lida pelo vídeo e pelo áudio. A versão 3D (`3d/`) ficou como
+experimento de comparação.
+
 ## Decisões
 
 - **Sem música de terceiros embutida.** A trilha é original. Para usar a música oficial
@@ -28,9 +35,10 @@ venço também."*
 
 ```bash
 pip install pillow numpy imageio-ffmpeg
-python src/video.py test 10 26 47.5   # quadros de teste em out/frames/
-python src/audio.py                    # out/audio-completo.wav e out/audio-efeitos.wav
-python src/video.py render             # out/video-sem-audio.mp4
+python src/video.py test mae 10 26 47  # quadros de teste em out/frames/ (versão mae ou ambos)
+python src/audio.py                     # áudios das duas versões em out/
+python src/video.py render mae          # out/video-mae-sem-audio.mp4
+python src/video.py render ambos        # out/video-ambos-sem-audio.mp4
 cd 3d && npm install && node render.js render && cd ..   # out/video3d-sem-audio.mp4
-python src/mux.py                      # junta vídeo + áudio nas versões finais (pixel e 3D)
+python src/mux.py                       # versões finais em versoes-consolidadas/
 ```

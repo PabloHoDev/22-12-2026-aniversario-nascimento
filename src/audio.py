@@ -131,39 +131,58 @@ MELODY = {  # compasso -> notas em colcheias ("." = sustenta, "-" = pausa)
 }
 
 
-def music():
+def first(sc, key):
+    return next((a, b) for a, b, k, p in sc if k == key)
+
+
+def music(sc):
     bus = Bus()
-    for b, name in enumerate(PROG):
+    dawn_a, dawn_b = first(sc, "dawn")
+    fin_a, _ = first(sc, "final")
+    night, morning = ["D", "Bm", "G", "A"], ["G", "D/F#", "Em", "A"]
+    nbar = int(np.ceil(DUR / BAR))
+    mcount = 0
+    for b in range(nbar):
         t0 = b * BAR
-        if t0 >= DUR:
-            break
+        last = t0 + BAR >= DUR - 0.3
+        if last:
+            name, sec = "D", "end"
+        elif t0 < dawn_a - BAR * 0.5:
+            nxt_is_dawn = t0 + BAR >= dawn_a - BAR * 0.5
+            name, sec = ("Asus" if nxt_is_dawn else night[b % 4]), "night"
+        elif t0 < dawn_b - BAR * 0.3:
+            name, sec = ("Em" if (t0 - dawn_a) < BAR * 0.5 else "Asus"), "dawn"
+        elif t0 < fin_a - BAR * 0.3:
+            name, sec = morning[mcount % 4], "morning"
+        else:
+            name, sec = ["A", "G", "D"][min(2, int((t0 - fin_a) // BAR))], "final"
         root, voices = CH[name]
-        night = b < 10
-        last = b == len(PROG) - 1
-        vel = 0.20 if b < 4 else 0.25 if night else 0.32
+        vel = 0.20 if t0 < 14 else 0.25 if sec in ("night", "dawn") else 0.32
         if last:
             for i, v in enumerate([root] + voices):
                 bus.add(piano(n(v) if i else n(v) + 12, 3.6, 0.32), t0 + i * 0.05, 0.35 + 0.08 * i)
         else:
-            # arpejo em colcheias
             seq = [0, 1, 2, 3, 2, 1, 2, 3]
-            low = n(root) + (12 if night else 12)
-            bus.add(piano(low, BAR * 0.95, vel * 1.1), t0, 0.45)
-            for k, idx in enumerate(seq):
-                if k == 0:
-                    continue
+            bus.add(piano(n(root) + 12, BAR * 0.95, vel * 1.1), t0, 0.45)
+            for k, idx in enumerate(seq[1:], 1):
                 bus.add(piano(n(voices[idx]), BEAT * 0.9, vel * (0.85 if k % 2 else 1.0)), t0 + k * BEAT / 2, 0.3 + 0.12 * idx)
-        if b >= 8:
-            bus.add(pad([n(v) for v in voices], BAR, 0.10 if b < 10 else 0.13), t0, 0.5)
-        if b >= 10:
+        if sec != "night":
+            bus.add(pad([n(v) for v in voices], BAR, 0.10 if sec == "dawn" else 0.13), t0, 0.5)
+        if sec in ("morning", "final", "end"):
             bus.add(bass(n(root), BAR * 0.98, 0.32), t0, 0.5)
-        if 14 <= b <= 18:
+        if sec == "morning" and mcount >= 4:
             for beat in (0, 2):
-                bus.add(kick(0.28), t0 + beat * BEAT, 0.5)
+                bus.add(kick(0.26), t0 + beat * BEAT, 0.5)
             for k in range(8):
                 bus.add(shaker(0.035 if k % 2 else 0.02), t0 + k * BEAT / 2, 0.7)
-        if b in MELODY:
-            toks = MELODY[b].split()
+        mel = None
+        if sec == "morning":
+            mel = MELODY[10 + mcount % 8]
+            mcount += 1
+        elif sec in ("final", "end"):
+            mel = MELODY[{"A": 17, "G": 18, "D": 19}[name]]
+        if mel:
+            toks = mel.split()
             for k, tk in enumerate(toks):
                 if tk in (".", "-"):
                     continue
@@ -225,39 +244,40 @@ def whoosh(dur, vel):
     return y * np.sin(np.pi * t / dur) ** 2 * vel
 
 
-def sfx():
+def sfx(sc, caps):
     bus = Bus()
-    # teclado de madrugada
-    t = 7.3
-    while t < 14.6:
-        bus.add(click(rng.uniform(0.05, 0.11)), t, rng.uniform(0.35, 0.65))
-        t += rng.choice([0.07, 0.09, 0.11, 0.13, 0.35]) if rng.random() > 0.08 else 0.6
-    # relógio: tique e virada para 03:00
-    for tt in (14.9, 15.6):
-        bus.add(tone(2400, 0.05, 0.06, 80), tt, 0.5)
-    bus.add(tone(1318.5, 1.6, 0.10, 2.2), 16.1, 0.45)
-    bus.add(tone(1975.5, 1.6, 0.06, 2.4), 16.1, 0.55)
-    # passagem da noite para o dia
-    bus.add(whoosh(2.4, 0.10), 28.8, 0.5)
-    for tt in (31.2, 31.5, 32.8, 33.0, 37.2, 38.9, 39.1):
-        bus.add(chirp(0.035), tt, rng.uniform(0.2, 0.8))
-    # notificação
-    bus.add(tone(1046.5, 0.25, 0.14, 14), 35.0, 0.5)
-    bus.add(tone(1568.0, 0.45, 0.12, 9), 35.12, 0.5)
-    bus.add(buzz(0.3, 0.12), 35.0, 0.5)
-    # digitando e enviando
-    for a, b, send in ((40.8, 43.4, 43.9), (49.9, 53.3, 53.8)):
-        tt = a
-        while tt < b:
-            bus.add(click(rng.uniform(0.025, 0.045)), tt, 0.5)
-            tt += rng.uniform(0.09, 0.16)
-        bus.add(sweep(500, 1900, 0.35, 0.09), send, 0.5)
-    # celulares que vibram
-    bus.add(buzz(0.35, 0.16), 45.25, 0.5)
-    bus.add(buzz(0.35, 0.16), 55.45, 0.5)
-    # sino suave na frase final
-    bus.add(tone(1174.7, 2.5, 0.07, 1.6), 63.4, 0.4)
-    bus.add(tone(1760.0, 2.5, 0.05, 1.8), 63.45, 0.6)
+    for a, b, key, p in sc:
+        if key == "room":
+            t = a + 0.3
+            while t < b - 0.2:
+                bus.add(click(rng.uniform(0.05, 0.11)), t, rng.uniform(0.35, 0.65))
+                t += rng.choice([0.07, 0.09, 0.11, 0.13, 0.35]) if rng.random() > 0.08 else 0.6
+        elif key == "clock":
+            for d in (0.4, 1.0):
+                bus.add(tone(2400, 0.05, 0.06, 80), a + d, 0.5)
+            bus.add(tone(1318.5, 1.6, 0.10, 2.2), a + 1.6, 0.45)
+            bus.add(tone(1975.5, 1.6, 0.06, 2.4), a + 1.6, 0.55)
+        elif key == "dawn":
+            bus.add(whoosh(2.4, 0.10), a - 0.2, 0.5)
+            for d in (2.2, 2.5, 3.8, 4.0):
+                bus.add(chirp(0.035), a + d, rng.uniform(0.2, 0.8))
+        elif key == "phone":
+            bus.add(tone(1046.5, 0.25, 0.14, 14), a + 1.0, 0.5)
+            bus.add(tone(1568.0, 0.45, 0.12, 9), a + 1.12, 0.5)
+            bus.add(buzz(0.3, 0.12), a + 1.0, 0.5)
+            for d in (3.2, 5.0):
+                bus.add(chirp(0.03), a + d, rng.uniform(0.2, 0.8))
+        elif key == "send":
+            t, end = a + 0.3, a + 0.3 + p["type"]
+            while t < end:
+                bus.add(click(rng.uniform(0.025, 0.045)), t, 0.5)
+                t += rng.uniform(0.09, 0.16)
+            bus.add(sweep(500, 1900, 0.35, 0.09), a + 0.3 + p["type"] + p["hold"], 0.5)
+        elif key in ("mae", "jarde"):
+            bus.add(buzz(0.35, 0.16), a + 0.05, 0.5)
+    fa = [c for c in caps if c[3] == "final"][0][0]
+    bus.add(tone(1174.7, 2.5, 0.07, 1.6), fa, 0.4)
+    bus.add(tone(1760.0, 2.5, 0.05, 1.8), fa + 0.05, 0.6)
     return bus
 
 
@@ -289,14 +309,21 @@ def write(path, L, R, peak=0.89):
 
 
 def main():
+    global DUR, N
+    import sys
+    sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
+    import timeline
     os.makedirs(OUT, exist_ok=True)
-    m = music()
-    mL, mR = reverb(m.L, m.R, 2.6, 0.30)
-    e = sfx()
-    eL, eR = reverb(e.L, e.R, 1.2, 0.12)
-    write(os.path.join(OUT, "audio-completo.wav"), mL + eL * 1.0, mR + eR * 1.0)
-    write(os.path.join(OUT, "audio-efeitos.wav"), eL, eR, peak=0.6)
-    print("ok")
+    for v in (sys.argv[1:] or timeline.VERSIONS):
+        sc, caps, DUR = timeline.build(v)
+        N = int(SR * DUR)
+        m = music(sc)
+        mL, mR = reverb(m.L, m.R, 2.6, 0.30)
+        e = sfx(sc, caps)
+        eL, eR = reverb(e.L, e.R, 1.2, 0.12)
+        write(os.path.join(OUT, f"audio-{v}-completo.wav"), mL + eL, mR + eR)
+        write(os.path.join(OUT, f"audio-{v}-efeitos.wav"), eL, eR, peak=0.6)
+        print("ok", v, round(DUR, 1))
 
 
 if __name__ == "__main__":

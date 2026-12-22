@@ -20,12 +20,13 @@ from PIL import Image, ImageDraw, ImageFont
 
 ROOT = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
 OUT = os.path.join(ROOT, "out")
-FONT = os.path.join(ROOT, "assets", "fonts", "PixelifySans.ttf")
+FONT = os.path.join(ROOT, "assets", "fonts", "Nunito.ttf")
+WEIGHTS = {"Bold": "Black", "SemiBold": "ExtraBold", "Medium": "Bold"}
 
 LW, LH, S = 270, 480, 4
 W, H = LW * S, LH * S
 FPS = 30
-DUR = 67.0
+DUR = 60.0  # definido pela linha do tempo da versão
 
 # ---------------------------------------------------------------- utilidades
 
@@ -80,7 +81,7 @@ def font(size, weight="Bold"):
     key = (size, weight)
     if key not in _fonts:
         f = ImageFont.truetype(FONT, size)
-        f.set_variation_by_name(weight)
+        f.set_variation_by_name(WEIGHTS.get(weight, weight))
         _fonts[key] = f
     return _fonts[key]
 
@@ -159,9 +160,9 @@ def lit(c, k, tint="#5fd0ff"):
 
 
 def draw_head(img, cx, cy, s, *, skin=SKIN, smile=0.0, blink=0.0, brow=0.0,
-              look=(0, 0), glisten=0.0, tear=None, glasses=None, shirt=NAVY,
+              look=(0, 0), glisten=0.0, tear=None, glasses="slim", shirt=NAVY,
               shirt_hi=NAVY_HI, collar=True, light=0.0, phone_hands=False,
-              laugh=0.0, body=True):
+              laugh=0.0, body=True, tee=False, emblem=False):
     """Pablo (e, com glasses='big' e outra camisa, o Jarde).
 
     Coordenadas locais: cabeça ~94 de largura com s=1, centro no olho.
@@ -178,6 +179,18 @@ def draw_head(img, cx, cy, s, *, skin=SKIN, smile=0.0, blink=0.0, brow=0.0,
         # pescoço
         pen.rect(-23, 55, 23, 118, sk["shade"])
         pen.poly([(-23, 80), (23, 80), (23, 95), (0, 104), (-23, 95)], sk["deep"])
+        if tee:
+            pen.ell(-30, 100, 30, 126, L(mix(shirt, "#000000", 0.12)))
+            pen.rect(-23, 55, 23, 112, sk["shade"])
+            pen.poly([(-23, 80), (23, 80), (23, 95), (0, 104), (-23, 95)], sk["deep"])
+        if emblem:
+            # símbolo do Luffy (caveira com chapéu de palha) no lado esquerdo do peito
+            rows = ["...YYY...", "..YRRRY..", ".YYYYYYY.", "..KKKKK..", ".KWKKKWK.", ".KKKWKKK.", "..KWKWK..", "K..KKK..K", ".K.....K.", "K.......K"]
+            cmap = {"Y": "#f2c230", "R": "#c8102e", "K": "#1a1a1e", "W": "#f4f4f2"}
+            for ry, row in enumerate(rows):
+                for rx, ch in enumerate(row):
+                    if ch in cmap:
+                        pen.rect(52 + rx * 3.4, 150 + ry * 3.4, 52 + rx * 3.4 + 3.0, 150 + ry * 3.4 + 3.0, cmap[ch])
         if collar:
             pen.poly([(-15, 108), (0, 140), (15, 108)], sk["shade"])
             pen.poly([(-30, 104), (-4, 142), (-38, 130), (-30, 104)], L(shirt_hi))
@@ -202,17 +215,17 @@ def draw_head(img, cx, cy, s, *, skin=SKIN, smile=0.0, blink=0.0, brow=0.0,
 
     # barba
     pen.poly([(-46, 4), (-42, 40), (-28, 66), (-13, 78), (0, 83), (13, 78), (28, 66), (42, 40), (46, 4),
-              (38, 18), (33, 36), (24, 48), (14, 47), (-14, 47), (-24, 48), (-33, 36), (-38, 18)], BEARD)
+              (38, 18), (33, 36), (24, 48), (14, 47), (-14, 47), (-24, 48), (-33, 36), (-38, 18)], mix(sk["shade"], BEARD, 0.38))
     rnd = random.Random(3)
     for _ in range(int(70 * s)):
         x = rnd.uniform(-40, 40)
         y = rnd.uniform(22, 76)
         edge = 44 - max(0, y - 40) * 1.0
         if abs(x) < edge - 3 and (abs(x) > 30 - (y - 22) * 0.2 or y > 50):
-            pen.dot(x, y, HAIR_HI)
+            pen.dot(x, y, mix(sk["shade"], BEARD, 0.62))
     # costeletas
-    pen.poly([(-48, -22), (-42, -22), (-40, 10), (-46, 10)], BEARD)
-    pen.poly([(48, -22), (42, -22), (40, 10), (46, 10)], BEARD)
+    pen.poly([(-48, -22), (-42, -22), (-40, 10), (-46, 10)], mix(sk["shade"], BEARD, 0.5))
+    pen.poly([(48, -22), (42, -22), (40, 10), (46, 10)], mix(sk["shade"], BEARD, 0.5))
 
     # boca
     mouth_y = 45
@@ -230,7 +243,7 @@ def draw_head(img, cx, cy, s, *, skin=SKIN, smile=0.0, blink=0.0, brow=0.0,
             pen.line([(-12, cy_ - lift), (-6, cy_ + 1 - lift * 0.4), (0, cy_ + 1.5), (6, cy_ + 1 - lift * 0.4), (12, cy_ - lift)], "#6a2e2a", 2)
         pen.rect(-5, cy_ + 3.5, 5, cy_ + 5, mix(sk["base"], "#b0605a", 0.5))
     # bigode
-    pen.poly([(-19, 37), (-10, 33), (0, 34), (10, 33), (19, 37), (13, 39), (0, 37), (-13, 39)], BEARD)
+    pen.poly([(-19, 37), (-10, 33), (0, 34), (10, 33), (19, 37), (13, 39), (0, 37), (-13, 39)], mix(sk["shade"], BEARD, 0.72))
 
     # nariz
     pen.line([(-2, -2), (-4, 22)], sk["shade"], 2)
@@ -260,6 +273,15 @@ def draw_head(img, cx, cy, s, *, skin=SKIN, smile=0.0, blink=0.0, brow=0.0,
         pen.poly([(ex - 11 * sx, by + 1), (ex - 1 * sx, by - 2), (ex + 11 * sx, by + 1), (ex + 11 * sx, by + 3),
                   (ex - 1 * sx, by + 1), (ex - 11 * sx, by + 4)], HAIR)
 
+    # óculos do Pablo: pretos, finos, retangulares
+    if glasses == "slim":
+        fc = "#121216"
+        for x0, x1 in ((-32, -5), (5, 32)):
+            pen.line([(x0, -9), (x1, -9), (x1, 9), (x0, 9), (x0, -9)], fc, 1.6)
+            pen.line([(x0 + 3, -6), (x0 + 8, -6)], "#e6eef8", 1)
+        pen.line([(-5, -5), (5, -5)], fc, 2)
+        pen.line([(-32, -7), (-47, -5)], fc, 2)
+        pen.line([(32, -7), (47, -5)], fc, 2)
     # óculos grandes (Jarde)
     if glasses == "big":
         fc = "#6f6a5e"
@@ -640,6 +662,8 @@ def room_back(t, typing=True):
     # luz de monitor na borda do cabelo
     d.arc([ox - 32, oy - 70, ox + 32, oy + 22], 220, 320, fill="#3a6a9a")
     d.ellipse([ox - 2, oy + 14, ox + 2, oy + 18], fill=SKIN["deep"])
+    d.line([(ox - 33, oy - 40), (ox - 30, oy - 30)], fill="#121216", width=2)
+    d.line([(ox + 33, oy - 40), (ox + 30, oy - 30)], fill="#121216", width=2)
     return img
 
 
@@ -703,12 +727,8 @@ def scene_face(t, u):
     brow = ease(P(u, 0.7, 1.1)) * (1 - P(u, 2.2, 3.0) * 0.6)
     smile = ease_io(P(u, 1.9, 3.3))
     blink = 1.0 if (1.75 < u < 1.88) or (7.6 < u < 7.72) else 0.0
-    gl = P(u, 2.8, 3.6)
-    k = ease_io(P(u, 3.8, 7.6))
-    ta = 1 - P(u, 8.8, 9.6)
     look = (2, 2) if u < 0.7 else (0, 0)
-    draw_head(img, 135, 200 - push, 1.18 + push * 0.004, smile=smile, blink=blink, brow=brow, look=look,
-              glisten=gl, tear=(k, ta if u > 3.8 else 0), light=light)
+    draw_head(img, 135, 200 - push, 1.18 + push * 0.004, smile=smile, blink=blink, brow=brow, look=look, light=light)
     # reflexo de código no rosto
     lay = Image.new("RGBA", (LW, LH), (0, 0, 0, 0))
     ld = ImageDraw.Draw(lay)
@@ -730,7 +750,7 @@ def sky_at(k):
     return hexc(SKY_KEYS[-1][1][0]), hexc(SKY_KEYS[-1][1][1])
 
 
-def scene_timelapse(t, u):
+def scene_timelapse(t, u, end="07:41"):
     k = ease_io(P(u, 0.2, 4.6))
     top, bot = sky_at(k)
     img = Image.new("RGB", (LW, LH))
@@ -773,7 +793,8 @@ def scene_timelapse(t, u):
         ld = ImageDraw.Draw(lay)
         ld.polygon([(20, 350), (250, 350), (300, LH), (-40, LH)], fill=(255, 220, 160, int(60 * P(k, 0.5, 1))))
         img = Image.alpha_composite(img.convert("RGBA"), lay).convert("RGB")
-    mins = int(3 * 60 + (7 * 60 + 41 - 3 * 60) * k)
+    eh, em = map(int, end.split(":"))
+    mins = int(3 * 60 + (eh * 60 + em - 3 * 60) * k)
     hhmm = f"{mins // 60:02d}:{mins % 60:02d}"
     big_time(img, hhmm, LW // 2, 400, 5, mix("#e8ecff", "#2a2d55", k))
     return img, []
@@ -815,7 +836,7 @@ def heart(img, x, y, s, c="#ff5a7a"):
                 d.rectangle([x + rx * s, y + ry * s, x + rx * s + s - 1, y + ry * s + s - 1], fill=c)
 
 
-def scene_phone(t, u):
+def scene_phone(t, u, clock="07:41", note="Ele nasceu!"):
     img = Image.new("RGB", (LW, LH))
     img = morning_wall(img)
     d = ImageDraw.Draw(img)
@@ -834,7 +855,7 @@ def scene_phone(t, u):
     d.polygon([(30, LH), (60, 420 + rise), (110, 470 + rise), (120, LH)], fill=NAVY)
     texts = []
     sy = (y0 + 50) * S
-    texts.append(("text", "07:41", (x0 + x1) // 2 * S, sy, 112, "#ffffff"))
+    texts.append(("text", clock, (x0 + x1) // 2 * S, sy, 112, "#ffffff"))
     texts.append(("text", "terça-feira, 22 de dezembro", (x0 + x1) // 2 * S, sy + 92, 30, "#f0e8ff"))
     # notificação
     k = ease(P(u, 1.0, 1.4))
@@ -850,25 +871,32 @@ def scene_phone(t, u):
             dd.rectangle([x0 + 21, ny + 11, x0 + 29, ny + 13], fill=HAIR)
             texts.append(("textl", "Jarde", (x0 + 40) * S, (ny + 6) * S, 34, "#16171a"))
             texts.append(("textr", "agora", (x1 - 16) * S, (ny + 8) * S, 24, "#7a7f8c"))
-            texts.append(("textl", "Ele nasceu!", (x0 + 40) * S, (ny + 22) * S, 36, "#2a2c36"))
-            baby_icon(img, x0 + 112, ny + 25, 1)
-            heart(img, x0 + 100 + 30, ny + 40, 1, "#4c8dff")
+            texts.append(("textl", note, (x0 + 40) * S, (ny + 24) * S, 34, "#2a2c36"))
+            baby_icon(img, x1 - 34, ny + 32, 1)
     return img, texts
 
 
-def bubble(img, texts, x, y, w_full, lines, f_size, *, color="#f5f6fa", text_c="#16171a", tail="down", tail_x=None, alpha=1.0):
+def bubble(img, texts, x, y, w_full, lines, f_size, *, color="#f5f6fa", text_c="#16171a", tail="down", tail_x=None, alpha=1.0, border=None):
     """Balão pixel. x,y = canto superior esquerdo (baixa res)."""
     pad = 16
     lh = int(f_size * 1.25)
     bw = int(math.ceil((w_full + 2 * pad) / S))
     bh = int(math.ceil((len(lines) * lh + 2 * pad) / S))
     d = ImageDraw.Draw(img)
+    if border:
+        b = hexc(border)
+        d.rectangle([x, y - 2, x + bw - 1, y + bh + 1], fill=b)
+        d.rectangle([x - 2, y, x + bw + 1, y + bh - 1], fill=b)
+        tx0 = tail_x if tail_x is not None else x + bw - 18
+        for i in range(8):
+            d.rectangle([tx0 - 1 + i, y + bh - 1 + i, tx0 + 7, y + bh + i], fill=b)
     c = hexc(color)
     d.rectangle([x + 2, y, x + bw - 3, y + bh - 1], fill=c)
     d.rectangle([x, y + 2, x + bw - 1, y + bh - 3], fill=c)
     d.rectangle([x + 1, y + 1, x + bw - 2, y + bh - 2], fill=c)
     # sombra pixel
-    d.rectangle([x + 3, y + bh, x + bw - 1, y + bh + 1], fill=mix(c, "#000000", 0.45))
+    if not border:
+        d.rectangle([x + 3, y + bh, x + bw - 1, y + bh + 1], fill=mix(c, "#000000", 0.45))
     tx = tail_x if tail_x is not None else x + bw - 18
     if tail == "down":
         for i in range(6):
@@ -888,7 +916,7 @@ MSG_JARDE = ("Einar nasceu no meu aniversário de casamento, 22/12, e o José na
              "de noivado com a Caroline. Difícil esquecer o aniversário dos dois prodígios kkk")
 
 
-def send_scene(t, u, msg, to, f_size, type_dur):
+def send_scene(t, u, msg, to, f_size, type_dur, hold=2.5, yellow=False):
     img = Image.new("RGB", (LW, LH))
     img = morning_wall(img, 0.3)
     d = ImageDraw.Draw(img)
@@ -915,14 +943,17 @@ def send_scene(t, u, msg, to, f_size, type_dur):
             break
         lines.append(shown[acc:acc + len(ln)])
         acc += len(ln) + 1
-    send = 0.3 + type_dur + 0.5
+    send = 0.3 + type_dur + hold
     fly = ease(P(u, send, send + 0.5))
     lh = int(f_size * 1.25)
     bh = int(math.ceil((len(lines_all) * lh + 32) / S))
     by = int(40 + (210 - bh) - fly * 260)
     bx = int((LW - math.ceil((w_full + 32) / S)) / 2)
     if lines and fly < 1:
-        bubble(img, texts, bx, by, w_full, lines or [""], f_size, color="#d9fdd3" if u >= send else "#f5f6fa", tail_x=128)
+        if yellow:
+            bubble(img, texts, bx, by, w_full, lines or [""], f_size, color="#ffd84d", text_c="#2b2200", border="#ffffff", tail_x=128)
+        else:
+            bubble(img, texts, bx, by, w_full, lines or [""], f_size, color="#d9fdd3" if u >= send else "#f5f6fa", tail_x=128)
         # cursor
         if k < 1 and int(u * 4) % 2 == 0 and lines:
             last = lines[-1]
@@ -930,13 +961,13 @@ def send_scene(t, u, msg, to, f_size, type_dur):
             cy = by * S + 16 + (len(lines) - 1) * lh
             texts.append(("rect", cx + 4, cy + 4, cx + 10, cy + f_size, "#16171a"))
     if u < send + 0.2:
-        texts.append(("tag", f"para: {to}", W // 2, 1050 if by < 120 else 1050, 34, "#4a4d55"))
+        texts.append(("tag", f"para: {to}", W // 2, 1050, 40, "#3a3d44"))
     if u >= send and fly < 1:
-        texts.append(("tag", "enviada ✓✓", W // 2, (by * S) - 40, 30, "#2b8a4a"))
+        texts.append(("tag", "enviada ✓✓", W // 2, (by * S) - 56, 38, "#2b8a4a"))
     return img, texts
 
 
-def recv_scene(t, u, who, msg, f_size, reply):
+def recv_scene(t, u, who, msg, f_size):
     img = Image.new("RGB", (LW, LH))
     d = ImageDraw.Draw(img)
     if who == "mae":
@@ -991,8 +1022,11 @@ def recv_scene(t, u, who, msg, f_size, reply):
         bh = int(math.ceil((len(lines) * lh + 32) / S))
         bx = int((LW - math.ceil((w_full + 32) / S)) / 2)
         by = int(40 + (210 - bh) + (1 - k) * 20)
-        bubble(img, texts, bx, by, w_full, lines, f_size, color="#f5f6fa", tail_x=110)
-        texts.append(("tag", "Pablo", bx * S + 60, by * S - 34, 30, "#4a4d55"))
+        if who == "mae":
+            bubble(img, texts, bx, by, w_full, lines, f_size, color="#ffd84d", text_c="#2b2200", border="#ffffff", tail_x=110)
+        else:
+            bubble(img, texts, bx, by, w_full, lines, f_size, color="#f5f6fa", tail_x=110)
+        texts.append(("tag", "Pablo", bx * S + 70, by * S - 52, 38, "#3a3d44"))
     return img, texts
 
 
@@ -1024,37 +1058,48 @@ def scene_final(t, u):
         else:
             d.rectangle([x, int(y), x + 1, int(y) + 1], fill="#ffffff")
     blink = 1.0 if (2.9 < u < 3.02) or (6.0 < u < 6.12) else 0.0
-    draw_head(img, 135, 236, 0.66, smile=0.95, blink=blink, look=(0, 0), light=0.0)
+    draw_head(img, 135, 196, 0.66, smile=0.95, blink=blink, look=(0, 0), light=0.0,
+              shirt="#f4f4f2", shirt_hi="#ffffff", collar=False, tee=True, emblem=True)
     texts = []
     return img, texts
 
 
 # --------------------------------------------------------------- roteiro
-SCENES = [
-    (0.0, 7.0, scene_exterior),
-    (7.0, 14.5, scene_room),
-    (14.5, 19.0, scene_clock),
-    (19.0, 29.0, scene_face),
-    (29.0, 34.0, scene_timelapse),
-    (34.0, 40.5, scene_phone),
-    (40.5, 45.2, lambda t, u: send_scene(t, u, MSG_MAE, "Mãe", 46, 2.6)),
-    (45.2, 49.6, lambda t, u: recv_scene(t, u, "mae", MSG_MAE, 46, "heart")),
-    (49.6, 55.4, lambda t, u: send_scene(t, u, MSG_JARDE, "Jarde", 40, 3.4)),
-    (55.4, 59.4, lambda t, u: recv_scene(t, u, "jarde", MSG_JARDE, 40, "kkk")),
-    (59.4, DUR, scene_final),
-]
+sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
+import timeline  # noqa: E402
 
-CAPS = [  # (ini, fim, texto, posição)
-    (2.2, 6.6, "Mais uma madrugada de código.", "low"),
-    (9.0, 14.2, "Até que eu olhei o relógio...", "low"),
-    (16.3, 18.9, "03:00. Já era 22 de dezembro.", "top"),
-    (20.2, 23.6, "Era aniversário da minha mãe.", "low"),
-    (24.3, 28.8, "Tudo o que eu sou começou com ela.", "low"),
-    (30.0, 33.7, "Horas depois...", "top"),
-    (36.0, 40.3, "O filho do meu amigo de infância tinha acabado de nascer.", "top"),
-    (60.3, 63.2, "Naquele dia, a gente ia comemorar em dobro.", "low"),
-    (63.4, DUR, "Quando minha família vence, eu venço também.", "final"),
-]
+SCENES, CAPS = [], []
+
+
+def scene_fn(key, p):
+    if key == "ext":
+        return scene_exterior
+    if key == "room":
+        return scene_room
+    if key == "clock":
+        return scene_clock
+    if key == "face":
+        return scene_face
+    if key == "dawn":
+        return lambda t, u: scene_timelapse(t, u, p["end"])
+    if key == "phone":
+        return lambda t, u: scene_phone(t, u, p["clock"], p["note"])
+    if key == "send":
+        return lambda t, u: send_scene(t, u, p["msg"], p["to"], p["f"], p["type"], p["hold"], p["yellow"])
+    if key == "mae":
+        return lambda t, u: recv_scene(t, u, "mae", timeline.MSG_MAE, 50)
+    if key == "jarde":
+        return lambda t, u: recv_scene(t, u, "jarde", timeline.MSG_JARDE, 46)
+    if key == "final":
+        return scene_final
+    raise KeyError(key)
+
+
+def load(version):
+    global SCENES, CAPS, DUR
+    scenes, CAPS, DUR = timeline.build(version)
+    SCENES = [(a, b, scene_fn(k, p)) for a, b, k, p in scenes]
+
 
 XFADE = 0.45
 
@@ -1095,48 +1140,28 @@ def draw_caption(img, t):
     for a, b, txt, pos in CAPS:
         if not (a <= t < b):
             continue
-        alpha = min(P(t, a, a + 0.25), 1 - P(t, b - 0.35, b))
-        if pos == "final":
-            size, maxw = 78, 900
-        else:
-            size, maxw = 58, 900
+        alpha = min(ease(P(t, a, a + 0.4)), 1 - P(t, b - 0.4, b))
+        final = pos == "final"
+        size = 82 if final else 64
         f = font(size, "Bold")
-        lines = wrap(txt, f, maxw)
-        nchar = int((t - a) * 34) if pos != "final" else len(txt)
-        lh = int(size * 1.28)
+        lines = [ln for part in txt.split("\n") for ln in wrap(part, f, 900)]
+        lh = int(size * 1.24)
         total = len(lines) * lh
-        if pos == "top":
-            y0 = 300
-        elif pos == "final":
-            y0 = 1330
-        else:
-            y0 = 1430 - total // 2
+        y0 = 300 if pos == "top" else (1320 if final else 1430 - total // 2)
+        rise = int((1 - ease(P(t, a, a + 0.5))) * 24)
         lay = Image.new("RGBA", (W, H), (0, 0, 0, 0))
         ld = ImageDraw.Draw(lay)
-        if pos == "final":
-            bw = max(f.getlength(ln) for ln in lines) + 90
-            ld.rectangle([W / 2 - bw / 2, y0 - 40, W / 2 + bw / 2, y0 + total + 100], fill=(20, 12, 30, int(140 * alpha * ease(P(t, a, a + 0.6)))))
-        if pos != "final":
-            bw = max(f.getlength(ln) for ln in lines) + 64
-            ld.rectangle([W / 2 - bw / 2, y0 - 26, W / 2 + bw / 2, y0 + total + 18], fill=(8, 9, 24, int(150 * alpha)))
-            ld.rectangle([W / 2 - bw / 2, y0 - 26, W / 2 - bw / 2 + 7, y0 + total + 18], fill=(127, 255, 158, int(200 * alpha)))
-        shown = 0
+        bw = max(f.getlength(ln) for ln in lines) + 80
+        pad_b = 110 if final else 26
+        ld.rounded_rectangle([W / 2 - bw / 2, y0 - 30 + rise, W / 2 + bw / 2, y0 + total + pad_b + rise], radius=26,
+                             fill=(10, 10, 24, int(195 * alpha)))
         for i, ln in enumerate(lines):
-            vis = ln[:max(0, nchar - shown)]
-            shown += len(ln) + 1
-            if pos == "final":
-                k = ease(P(t, a + i * 0.6, a + i * 0.6 + 0.8))
-                yy = y0 + i * lh + int((1 - k) * 30)
-                al = int(255 * k * alpha)
-                ld.text((W / 2 + 5, yy + 5), ln, font=f, fill=(60, 20, 40, al // 2), anchor="mt")
-                ld.text((W / 2, yy), ln, font=f, fill=(255, 255, 255, al), anchor="mt")
-            else:
-                x = W / 2 - f.getlength(ln) / 2
-                ld.text((x + 4, y0 + i * lh + 4), vis, font=f, fill=(0, 0, 0, int(200 * alpha)))
-                ld.text((x, y0 + i * lh), vis, font=f, fill=(242, 243, 245, int(255 * alpha)))
-        if pos == "final":
-            kk = ease(P(t, a + 1.4, a + 2.2))
-            ld.text((W / 2, y0 + total + 40), "22.12", font=font(40, "Medium"), fill=(255, 255, 255, int(200 * kk * alpha)), anchor="mt")
+            yy = y0 + i * lh + rise
+            ld.text((W / 2 + 3, yy + 4), ln, font=f, fill=(0, 0, 0, int(160 * alpha)), anchor="mt")
+            ld.text((W / 2, yy), ln, font=f, fill=(255, 255, 255, int(255 * alpha)), anchor="mt")
+        if final:
+            kk = ease(P(t, a + 1.0, a + 1.8))
+            ld.text((W / 2, y0 + total + 26 + rise), "22.12", font=font(44, "Medium"), fill=(255, 216, 77, int(255 * kk * alpha)), anchor="mt")
         img = Image.alpha_composite(img.convert("RGBA"), lay).convert("RGB")
     return img
 
@@ -1152,7 +1177,7 @@ def render_scene(fn, t, a):
             al = min(P(u, a0, a0 + 0.5), 1 - P(u, b0 - 0.5, b0))
             if al > 0:
                 lay = Image.new("RGBA", (W, H), (0, 0, 0, 0))
-                ImageDraw.Draw(lay).text((W / 2, 300), s.upper(), font=font(44, "Medium"), fill=(200, 210, 255, int(220 * al)), anchor="mt")
+                ImageDraw.Draw(lay).text((W / 2, 300), s.upper(), font=font(48, "SemiBold"), fill=(210, 220, 255, int(235 * al)), anchor="mt")
                 up = Image.alpha_composite(up.convert("RGBA"), lay).convert("RGB")
     return up
 
@@ -1178,14 +1203,16 @@ def frame(t):
 
 def main():
     os.makedirs(OUT, exist_ok=True)
+    version = sys.argv[2]
+    load(version)
     if sys.argv[1] == "test":
         os.makedirs(os.path.join(OUT, "frames"), exist_ok=True)
-        for ts in sys.argv[2:]:
+        for ts in sys.argv[3:]:
             t = float(ts)
-            frame(t).save(os.path.join(OUT, "frames", f"f_{t:06.2f}.jpg"), quality=85)
+            frame(t).save(os.path.join(OUT, "frames", f"{version}_{t:06.2f}.jpg"), quality=85)
         return
     ff = imageio_ffmpeg.get_ffmpeg_exe()
-    dst = os.path.join(OUT, "video-sem-audio.mp4")
+    dst = os.path.join(OUT, f"video-{version}-sem-audio.mp4")
     p = subprocess.Popen([ff, "-v", "error", "-y", "-f", "rawvideo", "-pix_fmt", "rgb24", "-s", f"{W}x{H}", "-r", str(FPS),
                           "-i", "-", "-c:v", "libx264", "-pix_fmt", "yuv420p", "-crf", "16", "-preset", "medium", dst],
                          stdin=subprocess.PIPE)

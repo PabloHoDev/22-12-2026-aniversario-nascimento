@@ -1,11 +1,27 @@
-# Legenda do post (copiar e colar)
+# Legendas do post (copiar e colar)
 
-3 da manhã, código na tela, e o relógio virou 22 de dezembro.
+## Versão só para a mãe
 
-Foi aí que caiu a ficha: era aniversário da minha mãe. Sorri sozinho, e escorreu uma lágrima.
+3 da manhã, trabalhando, e o relógio virou 22 de dezembro.
+
+Foi aí que caiu a ficha: era aniversário da minha mãe. Sorri sozinho.
 Tudo o que eu sou começou com ela.
 
-Horas depois, outra notícia: o filho do meu amigo de infância tinha acabado de nascer.
+Feliz aniversário, mãe. Tenho muito orgulho da senhora.
+Mais tarde a gente comemora junto.
+
+Quando minha família vence, eu venço também. ❤️
+
+#familia #mae #aniversario #gratidao #pixelart
+
+## Versão para a mãe e para o bebê
+
+3 da manhã, trabalhando, e o relógio virou 22 de dezembro.
+
+Foi aí que caiu a ficha: era aniversário da minha mãe. Sorri sozinho.
+Tudo o que eu sou começou com ela.
+
+Horas depois, às 08:36, outra notícia: o filho do meu amigo de infância tinha acabado de nascer.
 
 Um dia, duas comemorações.
 
@@ -14,22 +30,20 @@ E bem-vindo ao mundo, pequeno.
 
 Quando minha família vence, eu venço também. ❤️
 
-#familia #mae #aniversario #gratidao #pixelart #desenvolvedor
+#familia #mae #aniversario #gratidao #pixelart
 
 ---
 
-# Narração em voz (opcional)
+# Textos que aparecem no vídeo
 
-Se quiser gravar a sua voz por cima, este texto cabe no tempo de cada cena:
-
-| Tempo | Fala |
-|---|---|
-| 0:02 | Mais uma madrugada de código. |
-| 0:09 | Até que eu olhei o relógio. |
-| 0:16 | Três da manhã. Já era vinte e dois de dezembro. |
-| 0:20 | Era aniversário da minha mãe. |
-| 0:24 | Tudo o que eu sou começou com ela. |
-| 0:30 | Horas depois… |
-| 0:36 | O filho do meu amigo de infância tinha acabado de nascer. |
-| 1:00 | Naquele dia, a gente ia comemorar em dobro. |
-| 1:03 | Quando minha família vence, eu venço também. |
+1. Mais uma madrugada trabalhando.
+2. Até que eu olhei o relógio...
+3. 03:00. Já era 22 de dezembro.
+4. Era aniversário da minha mãe.
+5. Tudo o que eu sou começou com ela.
+6. Horas depois...
+7. (só na versão com o bebê) O filho do meu amigo de infância nasceu às 08:36.
+8. Balão amarelo para a mãe: Feliz aniversário, mãe! Tenho muito orgulho da senhora. Mais tarde estaremos juntos comemorando.
+9. (só na versão com o bebê) Balão para o Jarde: Einar nasceu no meu aniversário de casamento, 22/12, e o José nasceu no meu aniversário de noivado com a Caroline. Difícil esquecer o aniversário dos dois prodígios kkk
+10. Feliz aniversário, mãe. (versão da mãe) ou Naquele dia, a gente ia comemorar em dobro. (versão com o bebê)
+11. Quando minha família vence, eu venço também.
