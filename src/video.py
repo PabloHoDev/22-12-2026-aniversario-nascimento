@@ -1169,6 +1169,7 @@ def scene_final(t, u):
             heart(img, x, int(y), 1, r.choice(["#ff7a95", "#ffffff"]))
         else:
             d.rectangle([x, int(y), x + 1, int(y) + 1], fill="#ffffff")
+    bg = img.copy()
     blink = 1.0 if (2.9 < u < 3.02) or (6.0 < u < 6.12) else 0.0
     # abraço: proporção da foto juntos (os olhos dela na altura do queixo dele)
     S_ = 0.6
@@ -1197,8 +1198,85 @@ def scene_final(t, u):
     d.ellipse([hx - 7, hy - 5, hx + 6, hy + 7], fill=SKIN["base"])
     for k in range(3):
         d.line([(hx - 6 + k * 4, hy + 3), (hx - 7 + k * 4, hy + 7)], fill=SKIN["shade"], width=1)
+    # momento final: só ela, com balões e o bolo de girassol
+    k = ease_io(P(u, SOLO_AT, SOLO_AT + 0.8))
+    if k > 0:
+        solo = mom_birthday(bg, u - SOLO_AT, blink)
+        img = Image.blend(img, solo, k) if k < 1 else solo
     texts = []
     return img, texts
+
+
+SOLO_AT = 10.4  # segundos dentro da cena final (casa com a legenda da timeline)
+
+
+def balloon(img, x, y, c, hi, u, ph):
+    d = ImageDraw.Draw(img)
+    sway = math.sin(u * 1.3 + ph) * 3
+    bx, by = x + sway, y + math.sin(u * 1.7 + ph) * 2
+    d.line([(bx, by + 19), (bx - sway * 0.5, by + 40), (x - 2, by + 70), (x + 1, by + 110)], fill="#cfc7b4", width=1)
+    d.ellipse([bx - 13, by - 17, bx + 13, by + 17], fill=mix(c, "#000000", 0.12))
+    d.ellipse([bx - 13, by - 17, bx + 11, by + 15], fill=c)
+    d.ellipse([bx - 8, by - 12, bx - 3, by - 4], fill=hi)
+    d.polygon([(bx - 3, by + 20), (bx + 3, by + 20), (bx, by + 16)], fill=mix(c, "#000000", 0.2))
+
+
+def sunflower(d, x, y, r):
+    for i in range(12):
+        a = i * math.pi / 6
+        px, py = x + math.cos(a) * r * 1.15, y + math.sin(a) * r * 1.15
+        d.ellipse([px - r * 0.55, py - r * 0.55, px + r * 0.55, py + r * 0.55], fill="#f7c11e" if i % 2 else "#ffd84d")
+    d.ellipse([x - r * 0.75, y - r * 0.75, x + r * 0.75, y + r * 0.75], fill="#5a3416")
+    d.ellipse([x - r * 0.45, y - r * 0.45, x + r * 0.2, y + r * 0.2], fill="#74461f")
+
+
+def sunflower_cake(img, cx, top, u):
+    d = ImageDraw.Draw(img)
+    # prato
+    d.ellipse([cx - 64, top + 74, cx + 64, top + 86], fill="#e9e4da")
+    d.rectangle([cx - 60, top + 76, cx + 60, top + 80], fill="#f7f4ee")
+    # andar de baixo: amarelo com faixa marrom e folhas
+    d.rectangle([cx - 54, top + 38, cx + 54, top + 79], fill="#f6c431")
+    d.rectangle([cx - 54, top + 38, cx - 46, top + 79], fill="#e0a81c")
+    d.rectangle([cx - 54, top + 64, cx + 54, top + 70], fill="#6b3e1f")
+    for i in range(-48, 50, 12):
+        d.ellipse([cx + i - 3, top + 36, cx + i + 5, top + 45], fill="#ffe27a")
+    for lx in (-30, 0, 30):
+        d.polygon([(cx + lx - 8, top + 62), (cx + lx, top + 54), (cx + lx + 2, top + 62)], fill="#4f8a2e")
+        d.polygon([(cx + lx + 8, top + 62), (cx + lx, top + 55), (cx + lx - 1, top + 62)], fill="#6aa83a")
+    # andar de cima: marrom chocolate com borda amarela
+    d.rectangle([cx - 34, top + 12, cx + 34, top + 39], fill="#7a4a24")
+    d.rectangle([cx - 34, top + 12, cx - 28, top + 39], fill="#643a1a")
+    for i in range(-30, 32, 10):
+        d.ellipse([cx + i - 3, top + 10, cx + i + 4, top + 17], fill="#ffd84d")
+    # girassol na frente do andar de cima e um pequeno no de baixo
+    sunflower(d, cx, top + 26, 7)
+    sunflower(d, cx - 36, top + 52, 4)
+    sunflower(d, cx + 36, top + 52, 4)
+    # velinhas
+    for vx in (-16, 16):
+        d.rectangle([cx + vx - 2, top - 4, cx + vx + 2, top + 12], fill="#fff6d8")
+        d.rectangle([cx + vx - 2, top + 1, cx + vx + 2, top + 3], fill="#f7c11e")
+        fl = math.sin(u * 14 + vx) * 0.8
+        d.ellipse([cx + vx - 3 + fl, top - 13, cx + vx + 3 + fl, top - 4], fill="#ffb627")
+        d.ellipse([cx + vx - 1.5 + fl, top - 10, cx + vx + 1.5 + fl, top - 5], fill="#fff4c2")
+
+
+def mom_birthday(bg, u, blink):
+    img = bg.copy()
+    # balões brancos e amarelos dos dois lados
+    for x, y, c, hi, ph in ((30, 120, "#fbf8ef", "#ffffff", 0.0), (62, 82, "#ffd84d", "#fff2b0", 1.2),
+                            (44, 178, "#ffd84d", "#fff2b0", 2.1), (240, 120, "#ffd84d", "#fff2b0", 0.7),
+                            (208, 82, "#fbf8ef", "#ffffff", 1.8), (226, 178, "#fbf8ef", "#ffffff", 2.6)):
+        balloon(img, x, y, c, hi, u, ph)
+    draw_mom(img, 135, 150, 0.62, smile=1.0, blink=blink, look=(0, 0), phone_up=0)
+    yb = 150 + int(318 * 0.62)
+    x0, x1 = 135 - int(146 * 0.62), 135 + int(146 * 0.62)
+    row = img.crop((x0, yb - 1, x1, yb))
+    for y in range(yb, LH):
+        img.paste(row, (x0, y))
+    sunflower_cake(img, 135, 236, u)
+    return img
 
 
 # --------------------------------------------------------------- roteiro
