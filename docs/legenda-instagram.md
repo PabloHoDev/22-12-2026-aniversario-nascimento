@@ -47,4 +47,4 @@ Quando minha família vence, eu venço também. ❤️
 9. (só na versão com o bebê) Balão para o Jarde: Einar nasceu no meu aniversário de casamento, 22/12, e o José nasceu no meu aniversário de noivado com a Caroline. Difícil esquecer o aniversário dos dois prodígios kkk
 10. Obrigado por tudo, mãe. (versão da mãe) ou Naquele dia, a gente ia comemorar em dobro. (versão com o bebê)
 11. Quando minha família vence, eu venço também.
-12. Você é uma vencedora, mãe. Feliz aniversário! (só ela, com balões brancos e amarelos e o bolo de girassol)
+12. Você é uma vencedora, mãe. Feliz aniversário! (o final inteiro mostra só ela segurando o bolo de girassol, com balões brancos e amarelos)

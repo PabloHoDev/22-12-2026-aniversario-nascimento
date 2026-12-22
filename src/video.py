@@ -256,57 +256,30 @@ def draw_head(img, cx, cy, s, *, skin=SKIN, smile=0.0, blink=0.0, brow=0.0,
     pen.ell(40, -8, 56, 28, sk["shade"])
     pen.ell(-53, -2, -45, 20, sk["deep"])
     pen.ell(45, -2, 53, 20, sk["deep"])
-    # cabeça (como na foto): maçãs largas, maxilar afinando, queixo arredondado e curto
-    JAW_O = [(-48, 0), (-47, 36), (-43, 53), (-35, 67), (-24, 77), (-13, 83), (0, 85), (13, 83), (24, 77), (35, 67),
-             (43, 53), (47, 36), (48, 0)]
-    JAW = [(-46, 0), (-45, 36), (-41, 52), (-33, 65), (-22, 75), (-12, 81), (0, 83), (12, 81), (22, 75), (33, 65),
-           (41, 52), (45, 36), (46, 0)]
-    pen.rrect(-48, -80, 48, 30, 20, sk["shade"])
-    pen.poly(JAW_O, sk["shade"])
-    pen.rrect(-46, -78, 46, 30, 18, sk["base"])
-    pen.poly(JAW, sk["base"])
-    # sombra lateral suave do lado direito da imagem
-    pen.poly([(41, -30), (46, -10), (46, 0), (45, 36), (40, 50), (40, 36), (41, 4), (41, -10)], mix(sk["base"], sk["shade"], 0.5))
+    # cabeça: formato da primeira versão (sombra + base + luz)
+    pen.ell(-47, -76, 47, 62, sk["shade"])
+    pen.poly([(-44, 12), (-36, 56), (-17, 78), (0, 82), (17, 78), (36, 56), (44, 12)], sk["shade"])
+    pen.ell(-44, -74, 40, 58, sk["base"])
+    pen.poly([(-41, 12), (-33, 54), (-16, 75), (0, 79), (14, 75), (31, 54), (38, 12)], sk["base"])
     pen.ell(-30, -62, 12, -30, sk["hi"])
-    pen.ell(-36, 8, -24, 18, mix(sk["base"], sk["hi"], 0.45))
-    pen.ell(24, 8, 36, 18, mix(sk["base"], sk["hi"], 0.45))
+    pen.ell(-36, 10, -24, 20, mix(sk["base"], sk["hi"], 0.45))
+    pen.ell(16, 10, 26, 19, mix(sk["base"], sk["hi"], 0.45))
 
-    # sombra do queixo no pescoço
-    if body:
-        pen.poly([(-26, 72), (26, 72), (14, 88), (0, 93), (-14, 88)], sk["deep"])
-
-    def inside(x, y, poly):
-        c = False
-        for i in range(len(poly)):
-            (x1, y1), (x2, y2) = poly[i], poly[i - 1]
-            if (y1 > y) != (y2 > y) and x < x1 + (y - y1) * (x2 - x1) / (y2 - y1):
-                c = not c
-        return c
-
-    # 1) barba rala (por fazer) nas bochechas e no maxilar, contínua
-    stub_in = [(41, -22), (41, 6), (37, 22), (28, 32), (18, 36), (-18, 36), (-28, 32), (-37, 22), (-41, 6), (-41, -22)]
-    stub = [(-46, -22)] + JAW + [(46, -22)] + stub_in
-    pen.poly(stub, mix(sk["base"], BEARD, 0.3))
-    pen.poly([(-46, -22)] + [(x * 0.985, y - 1) for x, y in JAW] + [(46, -22), (43, -22), (43, 6), (39, 24), (30, 35),
-             (19, 40), (-19, 40), (-30, 35), (-39, 24), (-43, 6), (-43, -22)], mix(sk["base"], BEARD, 0.36))
-    # linha do maxilar levemente mais marcada
-    pen.line(JAW[1:-1], mix(sk["shade"], BEARD, 0.6), 3)
-    # 2) cavanhaque denso: liga o bigode ao queixo
-    goat = mix(sk["shade"], BEARD, 0.68)
-    goat_poly = [(-21, 38), (-22, 50), (-22, 62), (-18, 73), (-10, 80), (0, 82), (10, 80), (18, 73), (22, 62), (22, 50), (21, 38),
-                 (16, 40), (14, 50), (0, 53), (-14, 50), (-16, 40)]
-    pen.poly([(x * 1.08, y + (1 if y > 60 else 0)) for x, y in goat_poly[:11]] + goat_poly[11:], mix(sk["shade"], BEARD, 0.55))
-    pen.poly(goat_poly, goat)
-    pen.poly([(-14, 50), (14, 50), (16, 58), (0, 56), (-16, 58)], goat)
-    pen.poly([(-3, 51), (3, 51), (1, 57), (-1, 57)], mix(sk["shade"], BEARD, 0.8))
-    # 3) textura: fios só na barba rala, espaçados, sem buracos
+    # barba da primeira versão
+    # barba do maxilar um pouco mais clara que o bigode
+    jaw_beard = mix(BEARD, sk["shade"], 0.25)
+    pen.poly([(-46, 4), (-42, 40), (-28, 66), (-13, 78), (0, 83), (13, 78), (28, 66), (42, 40), (46, 4),
+              (38, 18), (33, 36), (24, 48), (14, 47), (-14, 47), (-24, 48), (-33, 36), (-38, 18)], jaw_beard)
     rnd = random.Random(3)
-    step = 7 if s >= 0.9 else (9 if s >= 0.6 else 12)
-    for gy in range(-18, 82, step):
-        for gx in range(-44, 45, step):
-            x, y = gx + rnd.uniform(-2, 2), gy + rnd.uniform(-2, 2)
-            if all(inside(x + dx, y + dy, stub) for dx, dy in ((-2, 0), (2, 0), (0, -2), (0, 2))) and not inside(x, y, goat_poly):
-                pen.dot(x, y, mix(sk["shade"], BEARD, 0.62))
+    for _ in range(int(70 * s)):
+        x = rnd.uniform(-40, 40)
+        y = rnd.uniform(22, 76)
+        edge = 44 - max(0, y - 40) * 1.0
+        if abs(x) < edge - 3 and (abs(x) > 30 - (y - 22) * 0.2 or y > 50):
+            pen.dot(x, y, HAIR_HI)
+    # costeletas
+    pen.poly([(-48, -22), (-42, -22), (-40, 10), (-46, 10)], jaw_beard)
+    pen.poly([(48, -22), (42, -22), (40, 10), (46, 10)], jaw_beard)
 
     # boca
     mouth_y = 45
@@ -324,9 +297,8 @@ def draw_head(img, cx, cy, s, *, skin=SKIN, smile=0.0, blink=0.0, brow=0.0,
             pen.line([(-12, cy_ - lift), (-6, cy_ + 1 - lift * 0.4), (0, cy_ + 1.5), (6, cy_ + 1 - lift * 0.4), (12, cy_ - lift)], "#6a2e2a", 2)
         pen.rect(-5, cy_ + 3.5, 5, cy_ + 5, mix(sk["base"], "#b0605a", 0.5))
     # bigode
-    # bigode cheio, caindo nos cantos até o cavanhaque (como na foto)
-    pen.poly([(-23, 44), (-19, 35), (-9, 31), (0, 32), (9, 31), (19, 35), (23, 44), (19, 45), (14, 38), (0, 36),
-              (-14, 38), (-19, 45)], mix(sk["shade"], BEARD, 0.8))
+    # bigode
+    pen.poly([(-19, 37), (-10, 33), (0, 34), (10, 33), (19, 37), (13, 39), (0, 37), (-13, 39)], BEARD)
 
     # sinal sutil na bochecha esquerda dele
     pen.rect(27, 19, 29.2, 21.2, mix(sk["shade"], "#3a2219", 0.55))
@@ -387,7 +359,7 @@ def draw_head(img, cx, cy, s, *, skin=SKIN, smile=0.0, blink=0.0, brow=0.0,
         pen.rect(10, -11, 17, -9, "#e6eef8")
 
     # cabelo
-    pen.poly([(-50, -14), (-52, -50), (-50, -76), (-34, -90), (0, -94), (34, -90), (50, -77), (52, -50), (50, -14),
+    pen.poly([(-50, -14), (-52, -46), (-44, -74), (-26, -88), (0, -93), (26, -89), (44, -76), (52, -46), (50, -14),
               (44, -26), (40, -46), (26, -55), (14, -57), (0, -55), (-14, -57), (-28, -54), (-40, -44), (-44, -22)], HAIR)
     for i, (a, b) in enumerate([(-34, -80), (-14, -88), (8, -88), (28, -80)]):
         pen.line([(a, b + 6), (a + 8, b), (a + 18, b + 2)], HAIR_HI, 2)
@@ -1221,45 +1193,13 @@ def scene_final(t, u):
             heart(img, x, int(y), 1, r.choice(["#ff7a95", "#ffffff"]))
         else:
             d.rectangle([x, int(y), x + 1, int(y) + 1], fill="#ffffff")
-    bg = img.copy()
-    blink = 1.0 if (2.9 < u < 3.02) or (6.0 < u < 6.12) else 0.0
-    # abraço: proporção da foto juntos (os olhos dela na altura do queixo dele)
-    S_ = 0.6
-    px, py = 170, 150
-    mx, my = 100, py + int(0.67 * 176 * S_)
-    lean = int(round(2 * ease_io(P(u, 0.2, 1.4))))
-    def extend(cx, cy):
-        # prolonga o tronco até a borda de baixo (o desenho termina em y local 320)
-        yb = cy + int(318 * S_)
-        x0, x1 = max(0, cx - int(146 * S_)), min(LW, cx + int(146 * S_))
-        row = img.crop((x0, yb - 1, x1, yb))
-        for y in range(yb, LH):
-            img.paste(row, (x0, y))
-
-    draw_head(img, px - lean, py, S_, smile=0.95, blink=blink, look=(-2, 0), light=0.0,
-              shirt="#f4f4f2", shirt_hi="#ffffff", collar=False, tee=True, emblem=True)
-    extend(px - lean, py)
-    draw_mom(img, mx + lean, my, S_, smile=1.0, blink=blink, look=(2, 0), phone_up=0)
-    extend(mx + lean, my)
-    # o braço dele passa por trás dela: só antebraço e mão sobre o ombro do outro lado
-    d = ImageDraw.Draw(img)
-    ax, ay = mx + lean - 40, my + 84
-    hx, hy = mx + lean - 66, my + 96
-    d.line([(ax, ay), (hx, hy)], fill=SKIN["base"], width=10)
-    d.line([(ax, ay + 4), (hx, hy + 4)], fill=SKIN["shade"], width=2)
-    d.ellipse([hx - 7, hy - 5, hx + 6, hy + 7], fill=SKIN["base"])
-    for k in range(3):
-        d.line([(hx - 6 + k * 4, hy + 3), (hx - 7 + k * 4, hy + 7)], fill=SKIN["shade"], width=1)
-    # momento final: só ela, com balões e o bolo de girassol
-    k = ease_io(P(u, SOLO_AT, SOLO_AT + 0.8))
-    if k > 0:
-        solo = mom_birthday(bg, u - SOLO_AT, blink)
-        img = Image.blend(img, solo, k) if k < 1 else solo
+    blink = 1.0 if (2.9 < u < 3.02) or (6.0 < u < 6.12) or (12.4 < u < 12.52) else 0.0
+    # final: só ela, segurando o bolo de girassol, com balões brancos e amarelos
+    img = mom_birthday(img, u, blink)
     texts = []
     return img, texts
 
 
-SOLO_AT = 10.4  # segundos dentro da cena final (casa com a legenda da timeline)
 
 
 def balloon(img, x, y, c, hi, u, ph):
@@ -1328,6 +1268,12 @@ def mom_birthday(bg, u, blink):
     for y in range(yb, LH):
         img.paste(row, (x0, y))
     sunflower_cake(img, 135, 236, u)
+    # mãos dela segurando o prato, uma de cada lado
+    d = ImageDraw.Draw(img)
+    for hx in (135 - 66, 135 + 66):
+        d.ellipse([hx - 8, 304, hx + 8, 320], fill=MOM_SKIN["base"])
+        d.ellipse([hx - 8, 312, hx + 8, 322], fill=MOM_SKIN["shade"])
+        d.rectangle([hx - 7, 300, hx + 7, 305] if hx < 135 else [hx - 7, 300, hx + 7, 305], fill=MOM_SKIN["base"])
     return img
 
 
