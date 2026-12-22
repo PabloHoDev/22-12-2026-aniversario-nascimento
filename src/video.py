@@ -195,6 +195,23 @@ def draw_head(img, cx, cy, s, *, skin=SKIN, smile=0.0, blink=0.0, brow=0.0,
         pen.rect(-23, 55, 23, 114, sk["shade"])
         pen.poly([(-23, 80), (23, 80), (23, 95), (0, 104), (-23, 95)], sk["deep"])
         pen.poly([(-36, 113), (36, 113), (18, 144), (-18, 144)], sk["shade"])
+    elif body and top == "tee":
+        # camiseta gola careca: manga curta, braços à mostra
+        pen.poly([(-150, 320), (-142, 230), (-104, 240), (-106, 320)], sk["base"])
+        pen.poly([(150, 320), (142, 230), (104, 240), (106, 320)], sk["shade"])
+        pen.poly([(-150, 320), (-144, 250), (-132, 252), (-136, 320)], sk["shade"])
+        sh = L(mix(shirt, "#000000", 0.16))
+        pen.poly([(-106, 320), (-103, 244), (-144, 234), (-128, 150), (-78, 120), (-26, 108), (26, 108), (78, 120),
+                  (128, 150), (144, 234), (103, 244), (106, 320)], L(shirt))
+        # dobras e sombra das mangas
+        pen.poly([(-128, 150), (-144, 234), (-130, 238), (-116, 176)], sh)
+        pen.poly([(128, 150), (144, 234), (103, 244), (98, 200), (112, 168)], sh)
+        pen.line([(-144, 234), (-103, 244)], L(mix(shirt, "#000000", 0.28)), 2)
+        pen.line([(144, 234), (103, 244)], L(mix(shirt, "#000000", 0.32)), 2)
+        pen.line([(-103, 246), (-106, 320)], L(mix(shirt, "#000000", 0.22)), 2)
+        pen.line([(103, 246), (106, 320)], L(mix(shirt, "#000000", 0.3)), 2)
+        pen.rect(-23, 55, 23, 118, sk["shade"])
+        pen.poly([(-23, 80), (23, 80), (23, 95), (0, 104), (-23, 95)], sk["deep"])
     elif body:
         # camisa / ombros
         pen.poly([(-150, 320), (-128, 150), (-78, 120), (-26, 108), (26, 108), (78, 120), (128, 150), (150, 320)], L(shirt))
@@ -203,10 +220,14 @@ def draw_head(img, cx, cy, s, *, skin=SKIN, smile=0.0, blink=0.0, brow=0.0,
         # pescoço
         pen.rect(-23, 55, 23, 118, sk["shade"])
         pen.poly([(-23, 80), (23, 80), (23, 95), (0, 104), (-23, 95)], sk["deep"])
-        if tee:
-            pen.ell(-30, 100, 30, 126, L(mix(shirt, "#000000", 0.12)))
-            pen.rect(-23, 55, 23, 112, sk["shade"])
-            pen.poly([(-23, 80), (23, 80), (23, 95), (0, 104), (-23, 95)], sk["deep"])
+    if body and top == "tee":
+        # gola careca canelada
+        pen.ell(-32, 98, 32, 132, L(mix(shirt, "#000000", 0.2)))
+        pen.ell(-29, 100, 29, 128, L(mix(shirt, "#000000", 0.08)))
+        pen.ell(-25, 102, 25, 122, sk["shade"])
+        pen.rect(-23, 55, 23, 110, sk["shade"])
+        pen.poly([(-23, 80), (23, 80), (23, 95), (0, 104), (-23, 95)], sk["deep"])
+    if body and top != "tank":
         if emblem:
             # símbolo do Luffy (caveira com chapéu de palha) no lado esquerdo do peito
             rows = ["...YYY...", "..YRRRY..", ".YYYYYYY.", "..KKKKK..", ".KWKKKWK.", ".KKKWKKK.", "..KWKWK..", "K..KKK..K", ".K.....K.", "K.......K"]
@@ -627,9 +648,13 @@ def scene_exterior(t, u):
         ry0 = int(sy0 + (0 - sy0) * z)
         rx1 = int(sx1 + (LW - sx1) * z)
         ry1 = int(sy1 + (LH - sy1) * z)
-        close = window_closeup(t).resize((max(1, rx1 - rx0), max(1, ry1 - ry0)), Image.NEAREST)
-        mask = Image.new("L", close.size, int(255 * min(1, 0.35 + z * 1.6)))
-        img.paste(close, (rx0, ry0), mask)
+        # o zoom é composto em resolução cheia (render_scene), para os pixels não "pularem"
+        fx0 = sx0 + (0 - sx0) * z
+        fy0 = sy0 + (0 - sy0) * z
+        fx1 = sx1 + (LW - sx1) * z
+        fy1 = sy1 + (LH - sy1) * z
+        return img, [("cap_small", "22 de dezembro", 0.6, 4.6),
+                     ("overlay", window_closeup(t), (fx0, fy0, fx1, fy1), min(1, 0.35 + z * 1.6))]
     return img, [("cap_small", "22 de dezembro", 0.6, 4.6)]
 
 
@@ -1395,6 +1420,14 @@ def draw_caption(img, t):
 def render_scene(fn, t, a):
     low, texts = fn(t, t - a)
     up = low.resize((W, H), Image.NEAREST)
+    for tx in texts:
+        if tx[0] == "overlay":
+            _, src, (fx0, fy0, fx1, fy1), al = tx
+            X0, Y0 = int(round(fx0 * S)), int(round(fy0 * S))
+            X1, Y1 = int(round(fx1 * S)), int(round(fy1 * S))
+            big = src.resize((W, H), Image.NEAREST).resize((max(1, X1 - X0), max(1, Y1 - Y0)), Image.NEAREST)
+            up.paste(big, (X0, Y0), Image.new("L", big.size, int(255 * al)))
+    texts = [tx for tx in texts if tx[0] != "overlay"]
     draw_texts(up, texts)
     for tx in texts:
         if tx[0] == "cap_small":
@@ -1440,7 +1473,11 @@ def main():
     ff = imageio_ffmpeg.get_ffmpeg_exe()
     dst = os.path.join(OUT, f"video-{version}-sem-audio.mp4")
     p = subprocess.Popen([ff, "-v", "error", "-y", "-f", "rawvideo", "-pix_fmt", "rgb24", "-s", f"{W}x{H}", "-r", str(FPS),
-                          "-i", "-", "-c:v", "libx264", "-pix_fmt", "yuv420p", "-crf", "16", "-preset", "medium", dst],
+                          "-i", "-", "-vf", "scale=out_color_matrix=bt709:out_range=tv,format=yuv420p",
+                          "-c:v", "libx264", "-preset", "slow", "-tune", "animation", "-crf", "10",
+                          "-profile:v", "high", "-level", "4.2", "-g", "60", "-bf", "2",
+                          "-colorspace", "bt709", "-color_primaries", "bt709", "-color_trc", "bt709", "-color_range", "tv",
+                          dst],
                          stdin=subprocess.PIPE)
     n = int(DUR * FPS)
     for i in range(n):
