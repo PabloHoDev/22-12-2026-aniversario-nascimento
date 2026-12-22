@@ -39,9 +39,10 @@ def build(v):
             ("send", 10.6, {"to": "Jarde", "msg": MSG_JARDE, "f": 46, "type": 4.2, "hold": 5.4, "yellow": False}, []),
             ("jarde", 5.5, {}, []),
         ]
-    first = "Feliz aniversário, mãe." if v == "mae" else "Naquele dia, a gente ia comemorar em dobro."
-    sc.append(("final", 12.0, {}, [(0.8, 5.4, first, "low"),
-                                   (5.7, 12.0, "Quando minha família vence,\neu venço também.", "final")]))
+    first = "Obrigado por tudo, mãe." if v == "mae" else "Naquele dia, a gente ia comemorar em dobro."
+    sc.append(("final", 17.0, {}, [(0.8, 4.8, first, "low"),
+                                   (5.1, 10.4, "Quando minha família vence,\neu venço também.", "quote"),
+                                   (10.8, 17.0, "Você é uma vencedora, mãe.\nFeliz aniversário!", "final")]))
 
     scenes, caps, t = [], [], 0.0
     for key, dur, params, cs in sc:

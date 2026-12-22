@@ -1170,8 +1170,33 @@ def scene_final(t, u):
         else:
             d.rectangle([x, int(y), x + 1, int(y) + 1], fill="#ffffff")
     blink = 1.0 if (2.9 < u < 3.02) or (6.0 < u < 6.12) else 0.0
-    draw_head(img, 135, 196, 0.66, smile=0.95, blink=blink, look=(0, 0), light=0.0,
+    # abraço: proporção da foto juntos (os olhos dela na altura do queixo dele)
+    S_ = 0.6
+    px, py = 170, 150
+    mx, my = 100, py + int(0.67 * 176 * S_)
+    lean = int(round(2 * ease_io(P(u, 0.2, 1.4))))
+    def extend(cx, cy):
+        # prolonga o tronco até a borda de baixo (o desenho termina em y local 320)
+        yb = cy + int(318 * S_)
+        x0, x1 = max(0, cx - int(146 * S_)), min(LW, cx + int(146 * S_))
+        row = img.crop((x0, yb - 1, x1, yb))
+        for y in range(yb, LH):
+            img.paste(row, (x0, y))
+
+    draw_head(img, px - lean, py, S_, smile=0.95, blink=blink, look=(-2, 0), light=0.0,
               shirt="#f4f4f2", shirt_hi="#ffffff", collar=False, tee=True, emblem=True)
+    extend(px - lean, py)
+    draw_mom(img, mx + lean, my, S_, smile=1.0, blink=blink, look=(2, 0), phone_up=0)
+    extend(mx + lean, my)
+    # o braço dele passa por trás dela: só antebraço e mão sobre o ombro do outro lado
+    d = ImageDraw.Draw(img)
+    ax, ay = mx + lean - 40, my + 84
+    hx, hy = mx + lean - 66, my + 96
+    d.line([(ax, ay), (hx, hy)], fill=SKIN["base"], width=10)
+    d.line([(ax, ay + 4), (hx, hy + 4)], fill=SKIN["shade"], width=2)
+    d.ellipse([hx - 7, hy - 5, hx + 6, hy + 7], fill=SKIN["base"])
+    for k in range(3):
+        d.line([(hx - 6 + k * 4, hy + 3), (hx - 7 + k * 4, hy + 7)], fill=SKIN["shade"], width=1)
     texts = []
     return img, texts
 
@@ -1253,7 +1278,7 @@ def draw_caption(img, t):
         if not (a <= t < b):
             continue
         alpha = min(ease(P(t, a, a + 0.4)), 1 - P(t, b - 0.4, b))
-        final = pos == "final"
+        final = pos in ("final", "quote")
         size = 68 if final else 64
         f = font(size, "Bold")
         lines = [ln for part in txt.split("\n") for ln in wrap(part, f, 980 if final else 900)]
@@ -1264,14 +1289,14 @@ def draw_caption(img, t):
         lay = Image.new("RGBA", (W, H), (0, 0, 0, 0))
         ld = ImageDraw.Draw(lay)
         bw = max(f.getlength(ln) for ln in lines) + 80
-        pad_b = 110 if final else 26
+        pad_b = 110 if pos == "final" else 26
         ld.rounded_rectangle([W / 2 - bw / 2, y0 - 30 + rise, W / 2 + bw / 2, y0 + total + pad_b + rise], radius=26,
                              fill=(10, 10, 24, int(195 * alpha)))
         for i, ln in enumerate(lines):
             yy = y0 + i * lh + rise
             ld.text((W / 2 + 3, yy + 4), ln, font=f, fill=(0, 0, 0, int(160 * alpha)), anchor="mt")
             ld.text((W / 2, yy), ln, font=f, fill=(255, 255, 255, int(255 * alpha)), anchor="mt")
-        if final:
+        if pos == "final":
             kk = ease(P(t, a + 1.0, a + 1.8))
             ld.text((W / 2, y0 + total + 26 + rise), "22.12", font=font(44, "Medium"), fill=(255, 216, 77, int(255 * kk * alpha)), anchor="mt")
         img = Image.alpha_composite(img.convert("RGBA"), lay).convert("RGB")
