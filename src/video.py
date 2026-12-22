@@ -1,0 +1,1210 @@
+"""Gera o vídeo pixel art "22/12" (Reels 1080x1920, 30 fps).
+
+Toda a arte é desenhada em código numa tela de 270x480 e ampliada 4x (vizinho
+mais próximo), o que mantém o pixel nítido. Os textos são desenhados por cima,
+na resolução final, com a fonte Pixelify Sans.
+
+Uso:
+  python src/video.py test 3 10 17 ...   -> quadros de teste em out/frames/
+  python src/video.py render             -> out/video-sem-audio.mp4
+"""
+import math
+import os
+import random
+import subprocess
+import sys
+
+import imageio_ffmpeg
+import numpy as np
+from PIL import Image, ImageDraw, ImageFont
+
+ROOT = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
+OUT = os.path.join(ROOT, "out")
+FONT = os.path.join(ROOT, "assets", "fonts", "PixelifySans.ttf")
+
+LW, LH, S = 270, 480, 4
+W, H = LW * S, LH * S
+FPS = 30
+DUR = 67.0
+
+# ---------------------------------------------------------------- utilidades
+
+
+def cl(x, a=0.0, b=1.0):
+    return max(a, min(b, x))
+
+
+def P(t, a, b):
+    return cl((t - a) / (b - a))
+
+
+def ease(k):
+    return 1 - (1 - k) ** 3
+
+
+def ease_io(k):
+    return k * k * (3 - 2 * k)
+
+
+def hexc(h):
+    h = h.lstrip("#")
+    return tuple(int(h[i:i + 2], 16) for i in (0, 2, 4))
+
+
+def mix(a, b, k):
+    a, b = (hexc(a) if isinstance(a, str) else a), (hexc(b) if isinstance(b, str) else b)
+    return tuple(int(round(a[i] + (b[i] - a[i]) * k)) for i in range(3))
+
+
+def grad(img, y0, y1, c0, c1, x0=0, x1=None):
+    d = ImageDraw.Draw(img)
+    x1 = img.width - 1 if x1 is None else x1
+    for y in range(y0, y1 + 1):
+        d.line([(x0, y), (x1, y)], fill=mix(c0, c1, (y - y0) / max(1, y1 - y0)))
+
+
+def multi_grad(stops, k):
+    """Interpola numa lista de (pos, cor)."""
+    for i in range(len(stops) - 1):
+        p0, c0 = stops[i]
+        p1, c1 = stops[i + 1]
+        if k <= p1:
+            return mix(c0, c1, (k - p0) / (p1 - p0))
+    return hexc(stops[-1][1]) if isinstance(stops[-1][1], str) else stops[-1][1]
+
+
+_fonts = {}
+
+
+def font(size, weight="Bold"):
+    key = (size, weight)
+    if key not in _fonts:
+        f = ImageFont.truetype(FONT, size)
+        f.set_variation_by_name(weight)
+        _fonts[key] = f
+    return _fonts[key]
+
+
+def wrap(text, f, maxw):
+    lines, cur = [], ""
+    for w in text.split(" "):
+        test = (cur + " " + w).strip()
+        if f.getlength(test) <= maxw:
+            cur = test
+        else:
+            lines.append(cur)
+            cur = w
+    if cur:
+        lines.append(cur)
+    return lines
+
+
+class Pen:
+    """Desenha formas em coordenadas locais (origem + escala) na tela baixa."""
+
+    def __init__(self, img, ox, oy, s=1.0):
+        self.d = ImageDraw.Draw(img)
+        self.ox, self.oy, self.s = ox, oy, s
+
+    def p(self, x, y):
+        return (int(round(self.ox + x * self.s)), int(round(self.oy + y * self.s)))
+
+    def poly(self, pts, c):
+        self.d.polygon([self.p(x, y) for x, y in pts], fill=c)
+
+    def ell(self, x0, y0, x1, y1, c):
+        a, b = self.p(x0, y0), self.p(x1, y1)
+        self.d.ellipse([a, (max(a[0], b[0]), max(a[1], b[1]))], fill=c)
+
+    def rect(self, x0, y0, x1, y1, c):
+        a, b = self.p(x0, y0), self.p(x1, y1)
+        self.d.rectangle([a, (max(a[0], b[0]), max(a[1], b[1]))], fill=c)
+
+    def line(self, pts, c, w=1):
+        self.d.line([self.p(x, y) for x, y in pts], fill=c, width=max(1, int(round(w * self.s))))
+
+    def dot(self, x, y, c, r=0):
+        a = self.p(x, y)
+        self.d.rectangle([a, (a[0] + r, a[1] + r)], fill=c)
+
+
+# ------------------------------------------------------------------ paleta
+SKIN = {"base": "#c48868", "shade": "#9a6450", "deep": "#6e4236", "hi": "#dba383"}
+MOM_SKIN = {"base": "#c98f6c", "shade": "#a16b53", "deep": "#734638", "hi": "#e0a985"}
+HAIR = "#1b1411"
+HAIR_HI = "#3a2b23"
+BEARD = "#241915"
+NAVY = "#1c2547"
+NAVY_HI = "#2c3a6c"
+NAVY_DK = "#121831"
+
+random.seed(7)
+
+_rect = ImageDraw.ImageDraw.rectangle
+
+
+def _safe_rect(self, xy, *a, **k):
+    (x0, y0), (x1, y1) = (xy[0], xy[1]) if len(xy) == 2 else ((xy[0], xy[1]), (xy[2], xy[3]))
+    return _rect(self, [min(x0, x1), min(y0, y1), max(x0, x1), max(y0, y1)], *a, **k)
+
+
+ImageDraw.ImageDraw.rectangle = _safe_rect
+
+# -------------------------------------------------------------- personagens
+
+
+def lit(c, k, tint="#5fd0ff"):
+    """Aplica luz de monitor (azulada) numa cor."""
+    return mix(c, mix(c, tint, 0.55), k)
+
+
+def draw_head(img, cx, cy, s, *, skin=SKIN, smile=0.0, blink=0.0, brow=0.0,
+              look=(0, 0), glisten=0.0, tear=None, glasses=None, shirt=NAVY,
+              shirt_hi=NAVY_HI, collar=True, light=0.0, phone_hands=False,
+              laugh=0.0, body=True):
+    """Pablo (e, com glasses='big' e outra camisa, o Jarde).
+
+    Coordenadas locais: cabeça ~94 de largura com s=1, centro no olho.
+    """
+    pen = Pen(img, cx, cy, s)
+    L = lambda c: lit(c, light)  # noqa: E731
+    sk = {k: L(v) for k, v in skin.items()}
+
+    if body:
+        # camisa / ombros
+        pen.poly([(-150, 320), (-128, 150), (-78, 120), (-26, 108), (26, 108), (78, 120), (128, 150), (150, 320)], L(shirt))
+        pen.poly([(-128, 150), (-78, 120), (-60, 125), (-108, 165), (-120, 320), (-150, 320)], L(mix(shirt, "#000000", 0.3)))
+        pen.poly([(90, 128), (128, 150), (150, 320), (122, 320)], L(mix(shirt, "#000000", 0.25)))
+        # pescoço
+        pen.rect(-23, 55, 23, 118, sk["shade"])
+        pen.poly([(-23, 80), (23, 80), (23, 95), (0, 104), (-23, 95)], sk["deep"])
+        if collar:
+            pen.poly([(-15, 108), (0, 140), (15, 108)], sk["shade"])
+            pen.poly([(-30, 104), (-4, 142), (-38, 130), (-30, 104)], L(shirt_hi))
+            pen.poly([(30, 104), (4, 142), (38, 130), (30, 104)], L(shirt_hi))
+            pen.line([(0, 150), (0, 320)], L(mix(shirt, "#000000", 0.35)), 2)
+            for by in (175, 225, 275):
+                pen.rect(-2, by, 2, by + 3, L(mix(shirt, "#000000", 0.5)))
+
+    # orelhas
+    pen.ell(-56, -8, -40, 28, sk["shade"])
+    pen.ell(40, -8, 56, 28, sk["shade"])
+    pen.ell(-53, -2, -45, 20, sk["deep"])
+    pen.ell(45, -2, 53, 20, sk["deep"])
+    # cabeça (sombra + base + luz)
+    pen.ell(-47, -76, 47, 62, sk["shade"])
+    pen.poly([(-44, 12), (-36, 56), (-17, 78), (0, 82), (17, 78), (36, 56), (44, 12)], sk["shade"])
+    pen.ell(-44, -74, 40, 58, sk["base"])
+    pen.poly([(-41, 12), (-33, 54), (-16, 75), (0, 79), (14, 75), (31, 54), (38, 12)], sk["base"])
+    pen.ell(-30, -62, 12, -30, sk["hi"])
+    pen.ell(-36, 10, -24, 20, mix(sk["base"], sk["hi"], 0.45))
+    pen.ell(16, 10, 26, 19, mix(sk["base"], sk["hi"], 0.45))
+
+    # barba
+    pen.poly([(-46, 4), (-42, 40), (-28, 66), (-13, 78), (0, 83), (13, 78), (28, 66), (42, 40), (46, 4),
+              (38, 18), (33, 36), (24, 48), (14, 47), (-14, 47), (-24, 48), (-33, 36), (-38, 18)], BEARD)
+    rnd = random.Random(3)
+    for _ in range(int(70 * s)):
+        x = rnd.uniform(-40, 40)
+        y = rnd.uniform(22, 76)
+        edge = 44 - max(0, y - 40) * 1.0
+        if abs(x) < edge - 3 and (abs(x) > 30 - (y - 22) * 0.2 or y > 50):
+            pen.dot(x, y, HAIR_HI)
+    # costeletas
+    pen.poly([(-48, -22), (-42, -22), (-40, 10), (-46, 10)], BEARD)
+    pen.poly([(48, -22), (42, -22), (40, 10), (46, 10)], BEARD)
+
+    # boca
+    mouth_y = 45
+    if laugh > 0.05:
+        open_h = 6 + 6 * laugh
+        pen.ell(-12, mouth_y - 3, 12, mouth_y + open_h, "#3a1416")
+        pen.rect(-9, mouth_y - 2, 9, mouth_y, "#f2ece6")
+    else:
+        cy_ = mouth_y + 1
+        lift = 1.5 + 4 * smile
+        if smile > 0.45:
+            pen.poly([(-12, cy_ - lift), (12, cy_ - lift), (7, cy_ + 3), (0, cy_ + 4), (-7, cy_ + 3)], "#4a1e1c")
+            pen.rect(-9, cy_ - lift, 9, cy_ - lift + 1.6, "#f2ece6")
+        else:
+            pen.line([(-12, cy_ - lift), (-6, cy_ + 1 - lift * 0.4), (0, cy_ + 1.5), (6, cy_ + 1 - lift * 0.4), (12, cy_ - lift)], "#6a2e2a", 2)
+        pen.rect(-5, cy_ + 3.5, 5, cy_ + 5, mix(sk["base"], "#b0605a", 0.5))
+    # bigode
+    pen.poly([(-19, 37), (-10, 33), (0, 34), (10, 33), (19, 37), (13, 39), (0, 37), (-13, 39)], BEARD)
+
+    # nariz
+    pen.line([(-2, -2), (-4, 22)], sk["shade"], 2)
+    pen.poly([(-10, 24), (-4, 20), (4, 20), (10, 24), (8, 29), (-8, 29)], sk["shade"])
+    pen.rect(-7, 27, -4, 29, sk["deep"])
+    pen.rect(4, 27, 7, 29, sk["deep"])
+    pen.rect(-3, 16, 1, 20, sk["hi"])
+
+    # olhos
+    by = -11 - 3 * brow
+    for sx in (-1, 1):
+        ex = 18 * sx
+        open_ = (1 - blink) * (1 - 0.45 * smile) * (1 + 0.35 * brow)
+        hh = max(0.0, 3.6 * open_)
+        if hh > 0.8:
+            pen.rect(ex - 8, 1 - hh, ex + 8, 1 + hh, "#ece2da")
+            ix, iy = ex + look[0], 1 + look[1]
+            pen.rect(ix - 3, max(1 - hh, iy - 3), ix + 3, min(1 + hh, iy + 3), "#2b1a12")
+            pen.dot(ix - 2, iy - 2, "#ffffff")
+            if glisten > 0:
+                pen.line([(ex - 7, 1 + hh + 1), (ex + 7, 1 + hh + 1)], mix(sk["base"], "#bfefff", glisten), 1)
+        # pálpebra superior
+        pen.line([(ex - 9, 1 - hh - 1), (ex + 9, 1 - hh - 1)], "#3a221b", 2)
+        if smile > 0.3:
+            pen.line([(ex - 7, 6 + 2 * (1 - smile)), (ex + 7, 6 + 2 * (1 - smile))], sk["shade"], 1)
+        # sobrancelha (grossa)
+        pen.poly([(ex - 11 * sx, by + 1), (ex - 1 * sx, by - 2), (ex + 11 * sx, by + 1), (ex + 11 * sx, by + 3),
+                  (ex - 1 * sx, by + 1), (ex - 11 * sx, by + 4)], HAIR)
+
+    # óculos grandes (Jarde)
+    if glasses == "big":
+        fc = "#6f6a5e"
+        for x0, x1 in ((-40, -4), (4, 40)):
+            lay = Image.new("RGBA", img.size, (0, 0, 0, 0))
+            Pen(lay, cx, cy, s).poly([(x0, -15), (x1, -15), (x1, 12), (x1 - 4, 21), (x0 + 4, 21), (x0, 12)], (150, 170, 190, 70))
+            img.paste(Image.alpha_composite(img.convert("RGBA"), lay).convert("RGB"))
+        pen = Pen(img, cx, cy, s)
+        for x0, x1 in ((-40, -4), (4, 40)):
+            pen.line([(x0, -15), (x1, -15), (x1, 12), (x1 - 4, 21), (x0 + 4, 21), (x0, 12), (x0, -15)], fc, 3)
+        pen.line([(-4, -8), (4, -8)], fc, 3)
+        pen.line([(-40, -13), (-50, -9)], fc, 3)
+        pen.line([(40, -13), (50, -9)], fc, 3)
+        pen.rect(-34, -11, -27, -9, "#e6eef8")
+        pen.rect(10, -11, 17, -9, "#e6eef8")
+
+    # cabelo
+    pen.poly([(-50, -14), (-52, -46), (-44, -74), (-26, -88), (0, -93), (26, -89), (44, -76), (52, -46), (50, -14),
+              (44, -26), (40, -46), (26, -55), (14, -57), (0, -55), (-14, -57), (-28, -54), (-40, -44), (-44, -22)], HAIR)
+    for i, (a, b) in enumerate([(-34, -80), (-14, -88), (8, -88), (28, -80)]):
+        pen.line([(a, b + 6), (a + 8, b), (a + 18, b + 2)], HAIR_HI, 2)
+    pen.line([(-40, -60), (-30, -68), (-18, -70)], HAIR_HI, 2)
+    pen.line([(20, -70), (32, -66), (40, -58)], HAIR_HI, 2)
+
+    # lágrima
+    if tear is not None:
+        k, alpha = tear
+        if alpha > 0:
+            x0, y0 = -24, 6
+            x1, y1 = -30, 40
+            tx = x0 + (x1 - x0) * k
+            ty = y0 + (y1 - y0) * k
+            wet = mix(sk["base"], "#9fdcf5", 0.7 * alpha)
+            pen.line([(x0, y0), (x0 + (tx - x0), ty)], wet, 2)
+            pen.ell(tx - 2.5, ty - 2, tx + 2.5, ty + 4.5, mix(sk["base"], "#bfefff", alpha))
+            pen.dot(tx - 1, ty - 1, mix(sk["base"], "#ffffff", alpha))
+
+    if phone_hands:
+        draw_phone_hands(img, cx, cy, s, sk, shirt)
+
+
+def draw_phone_hands(img, cx, cy, s, sk, shirt, glow="#8fd8ff"):
+    pen = Pen(img, cx, cy, s)
+    # antebraços
+    pen.poly([(-150, 320), (-128, 260), (-50, 205), (-30, 225), (-100, 320)], mix(shirt, "#000000", 0.15))
+    pen.poly([(150, 320), (128, 260), (50, 205), (30, 225), (100, 320)], mix(shirt, "#000000", 0.2))
+    # celular
+    pen.poly([(-26, 150), (26, 150), (30, 238), (-30, 238)], "#101117")
+    pen.poly([(-22, 155), (22, 155), (25, 232), (-25, 232)], glow)
+    pen.rect(-16, 165, 16, 172, "#ffffff")
+    pen.rect(-16, 180, 8, 186, "#e3f6ff")
+    # mãos
+    pen.ell(-46, 195, -14, 235, sk["base"])
+    pen.ell(14, 195, 46, 235, sk["shade"])
+    pen.rect(-28, 188, -20, 205, sk["base"])
+    pen.rect(20, 188, 28, 205, sk["shade"])
+
+
+def draw_mom(img, cx, cy, s, *, smile=0.6, blink=0.0, look=(0, 0), phone_up=1.0, light=0.0):
+    pen = Pen(img, cx, cy, s)
+    L = lambda c: lit(c, light, "#ffd9a0")  # noqa: E731
+    sk = {k: L(v) for k, v in MOM_SKIN.items()}
+    hair, hair_hi = "#16100e", "#33241e"
+    # cabelo de trás (longo)
+    pen.poly([(-60, -70), (-40, -94), (0, -100), (40, -94), (60, -70), (66, 40), (78, 190), (40, 200), (-40, 200), (-78, 190), (-66, 40)], hair)
+    # blusa preta + ombros
+    pen.poly([(-145, 320), (-122, 158), (-70, 128), (-25, 116), (25, 116), (70, 128), (122, 158), (145, 320)], "#17171c")
+    pen.poly([(-70, 128), (-122, 158), (-128, 200), (-95, 150)], sk["shade"])
+    pen.poly([(70, 128), (122, 158), (128, 200), (95, 150)], sk["shade"])
+    # pescoço e decote em trama
+    pen.rect(-20, 52, 20, 120, sk["shade"])
+    pen.poly([(-38, 118), (38, 118), (0, 190)], sk["base"])
+    for k in range(4):
+        y = 128 + k * 16
+        pen.line([(-34 + k * 8, y - 8), (30 - k * 8, y + 10)], "#17171c", 4)
+        pen.line([(34 - k * 8, y - 8), (-30 + k * 8, y + 10)], "#17171c", 4)
+    pen.line([(-22, 112), (0, 132), (22, 112)], "#e0c36a", 1)
+    # rosto
+    pen.ell(-44, -70, 44, 64, sk["shade"])
+    pen.ell(-42, -68, 40, 62, sk["base"])
+    pen.ell(-34, 10, -14, 30, mix(sk["base"], "#e9908a", 0.35))
+    pen.ell(14, 10, 34, 30, mix(sk["base"], "#e9908a", 0.35))
+    pen.ell(-28, -56, 8, -30, sk["hi"])
+    # nariz
+    pen.line([(-1, -2), (-3, 20)], sk["shade"], 2)
+    pen.poly([(-8, 22), (8, 22), (6, 27), (-6, 27)], sk["shade"])
+    # boca (batom)
+    lift = 6 * smile
+    pen.poly([(-15, 40 - lift), (0, 42), (15, 40 - lift), (8, 48), (0, 49), (-8, 48)], "#a92c3b")
+    if smile > 0.5:
+        pen.poly([(-11, 41 - lift * 0.7), (11, 41 - lift * 0.7), (6, 45), (-6, 45)], "#f1e9e4")
+    # olhos
+    for sx in (-1, 1):
+        ex = 17 * sx
+        hh = 3.4 * (1 - blink) * (1 - 0.35 * smile)
+        if hh > 0.8:
+            pen.rect(ex - 7, 1 - hh, ex + 7, 1 + hh, "#efe5de")
+            pen.rect(ex + look[0] - 3, 1 - hh, ex + look[0] + 3, 1 + hh, "#2b1a12")
+            pen.dot(ex + look[0] - 2, -1, "#ffffff")
+        pen.line([(ex - 8, 1 - hh - 1), (ex + 8, 1 - hh - 1)], "#2a1712", 2)
+        pen.line([(ex - 9 * sx * -1, -12), (ex, -15), (ex + 9 * sx, -12)], "#2a1712", 2)
+        # óculos sem aro
+        pen.line([(ex - 13, -8), (ex + 13, -8), (ex + 13, 9), (ex - 13, 9), (ex - 13, -8)], "#d9dde6", 1)
+    pen.line([(-4, -4), (4, -4)], "#d9dde6", 1)
+    # mechas da frente (repartido de lado)
+    pen.poly([(-10, -100), (-50, -86), (-62, -40), (-60, 40), (-48, 90), (-44, 40), (-44, -30), (-30, -60), (6, -74), (30, -72), (46, -50), (46, 20), (54, 100), (62, 60), (62, -50), (44, -90)], hair)
+    pen.line([(-40, -80), (-54, -40), (-54, 20)], hair_hi, 2)
+    pen.line([(30, -84), (52, -50), (54, 30)], hair_hi, 2)
+    # celular na mão
+    if phone_up > 0:
+        oy = (1 - ease(phone_up)) * 160
+        pen.poly([(58, 150 + oy), (100, 150 + oy), (102, 228 + oy), (60, 228 + oy)], "#101117")
+        pen.poly([(62, 155 + oy), (96, 155 + oy), (98, 222 + oy), (64, 222 + oy)], "#9fe0ff")
+        pen.ell(50, 200 + oy, 82, 245 + oy, sk["base"])
+
+
+# --------------------------------------------------------------- cenários
+
+
+def crow(img, x, y, scale, alpha=1.0):
+    """Símbolo CrowStack (polígonos oficiais da marca) em tamanho pequeno."""
+    lay = Image.new("RGBA", img.size, (0, 0, 0, 0))
+    pen = Pen(lay, x - 24 * scale, y - 26 * scale, scale)
+    a = int(255 * alpha)
+    pen.poly([(30, 78), (44, 64), (52, 50), (66, 34), (76, 26), (86, 28), (104, 38), (88, 42), (84, 52), (78, 66), (66, 72), (56, 72), (44, 76)], (242, 243, 245, a))
+    pen.poly([(52, 50), (74, 48), (78, 66), (66, 72), (56, 72)], (184, 188, 196, a))
+    pen.rect(61, 72, 62, 84, (242, 243, 245, a))
+    pen.rect(69, 70, 70, 84, (242, 243, 245, a))
+    pen.rect(81, 32, 83, 34, (127, 255, 158, a))
+    pen.rect(40, 84, 96, 89, (127, 255, 158, a))
+    pen.rect(32, 94, 104, 99, (138, 143, 153, a))
+    pen.rect(24, 104, 112, 109, (90, 94, 102, a))
+    img.paste(Image.alpha_composite(img.convert("RGBA"), lay).convert("RGB"))
+
+
+CODE_COLORS = ["#c792ea", "#82aaff", "#c3e88d", "#f78c6c", "#89ddff", "#ffcb6b", "#a6accd"]
+
+
+def code_lines(n=400, seed=11):
+    r = random.Random(seed)
+    lines, indent = [], 0
+    for i in range(n):
+        if r.random() < 0.12:
+            lines.append([])
+            continue
+        if r.random() < 0.2 and indent < 4:
+            indent += 1
+        elif r.random() < 0.25 and indent > 0:
+            indent -= 1
+        toks, x = [], indent * 3
+        for _ in range(r.randint(1, 5)):
+            ln = r.randint(2, 9)
+            toks.append((x, ln, r.choice(CODE_COLORS)))
+            x += ln + 2
+        lines.append(toks)
+    return lines
+
+
+CODE = code_lines()
+
+
+def draw_code(img, x0, y0, w, h, scroll, unit=1, line_h=5, dim=1.0, start=0):
+    d = ImageDraw.Draw(img)
+    first = int(scroll // line_h)
+    off = scroll % line_h
+    for i in range(int(h / line_h) + 2):
+        idx = (start + first + i) % len(CODE)
+        y = y0 + i * line_h - off
+        if y < y0 or y + 2 * unit > y0 + h:
+            continue
+        num_c = mix("#0a0f1e", "#3b4466", dim)
+        d.rectangle([x0, y, x0 + 3 * unit - 1, y + 2 * unit - 1], fill=num_c)
+        for tx, ln, c in CODE[idx]:
+            xa = x0 + (5 + tx) * unit
+            xb = min(x0 + w - 1, xa + ln * unit - 1)
+            if xa < x0 + w:
+                d.rectangle([xa, y, xb, y + 2 * unit - 1], fill=mix("#0a0f1e", c, dim))
+
+
+STARS = [(random.randint(0, LW - 1), random.randint(0, 420), random.random() * 6.28, random.choice([1, 1, 1, 2])) for _ in range(140)]
+
+
+def night_sky(img, t, h, cam=0, sky=("#060820", "#1d1c4b"), star_a=1.0):
+    grad(img, 0, img.height - 1, sky[0], sky[1])
+    d = ImageDraw.Draw(img)
+    for x, y, ph, sz in STARS:
+        yy = y - cam
+        if 0 <= yy < h:
+            k = (0.55 + 0.45 * math.sin(t * 2.2 + ph)) * star_a
+            if k > 0.05:
+                c = mix(sky[0], "#ffffff", k)
+                d.rectangle([x, yy, x + sz - 1, yy + sz - 1], fill=c)
+
+
+def city(img, base_y, t, palette=("#0b0d22", "#121433"), lights=1.0, seed=5):
+    d = ImageDraw.Draw(img)
+    r = random.Random(seed)
+    x = -5
+    while x < LW:
+        w = r.randint(18, 40)
+        h = r.randint(40, 120)
+        col = palette[r.randint(0, 1)]
+        d.rectangle([x, base_y - h, x + w, img.height], fill=col)
+        for wy in range(base_y - h + 6, base_y, 8):
+            for wx in range(x + 4, x + w - 3, 6):
+                if r.random() < 0.28 * lights:
+                    on = (0.6 + 0.4 * math.sin(t * 0.7 + wx * 0.3 + wy)) > 0.25
+                    if on:
+                        d.rectangle([wx, wy, wx + 1, wy + 2], fill=r.choice(["#ffd27a", "#ffe9a8", "#8fd8ff"]))
+        x += w + r.randint(0, 3)
+
+
+# ----------------------------------------------------------------- cenas
+# Cada cena devolve (imagem baixa 270x480, lista de textos em resolução final)
+
+
+def scene_exterior(t, u):
+    world_h = 760
+    cam = int(ease_io(P(u, 0.5, 6.5)) * (world_h - LH))
+    img = Image.new("RGB", (LW, LH))
+    sky = Image.new("RGB", (LW, LH))
+    grad(sky, 0, LH - 1, mix("#04061a", "#060820", cam / 280), mix("#1d1c4b", "#2a2357", cam / 280))
+    img.paste(sky)
+    d = ImageDraw.Draw(img)
+    for x, y, ph, sz in STARS:
+        yy = y - cam
+        if 0 <= yy < LH:
+            k = 0.55 + 0.45 * math.sin(t * 2.2 + ph)
+            d.rectangle([x, yy, x + sz - 1, yy + sz - 1], fill=mix("#0b0d2a", "#ffffff", k))
+    # lua
+    my = 80 - cam
+    d.ellipse([186, my - 20, 226, my + 20], fill="#f4ecd2")
+    d.ellipse([194, my - 22, 236, my + 16], fill=mix("#04061a", "#1d1c4b", 0.15))
+    for i in range(3):
+        d.ellipse([170 - i * 8, my - 36 - i * 8, 242 + i * 8, my + 36 + i * 8], outline=mix("#0b0d2a", "#f4ecd2", 0.08 - i * 0.02))
+    # estrela cadente
+    k = P(u, 1.4, 2.2)
+    if 0 < k < 1:
+        sx, sy = 40 + 120 * k, 40 + 50 * k - cam
+        for j in range(14):
+            d.point((sx - j * 2.4, sy - j), fill=mix("#1d1c4b", "#ffffff", 1 - j / 14))
+    # cidade ao fundo
+    layer = Image.new("RGB", (LW, world_h), "#000000")
+    city_img = Image.new("RGB", (LW, world_h - 470))
+    city_img.paste((0, 0, 0), [0, 0, LW, world_h - 470])
+    # prédio principal (o meu)
+    base = 590 - cam
+    city_far = Image.new("RGBA", (LW, LH), (0, 0, 0, 0))
+    cd = ImageDraw.Draw(city_far)
+    r = random.Random(4)
+    x = -6
+    while x < LW:
+        w, h = r.randint(20, 42), r.randint(80, 200)
+        cd.rectangle([x, base - h, x + w, LH], fill="#0f1130")
+        for wy in range(base - h + 6, LH, 9):
+            for wx in range(x + 4, x + w - 3, 6):
+                if r.random() < 0.18:
+                    cd.rectangle([wx, wy, wx + 1, wy + 2], fill=r.choice(["#5a4a3a", "#ffd27a", "#3a4a6a"]))
+        x += w + 2
+    img.paste(Image.alpha_composite(img.convert("RGBA"), city_far).convert("RGB"))
+    d = ImageDraw.Draw(img)
+    bx0, bx1, btop = 70, 200, 470 - cam
+    d.rectangle([bx0, btop, bx1, LH], fill="#16183d")
+    d.rectangle([bx0, btop, bx0 + 4, LH], fill="#1f2250")
+    d.rectangle([bx0 - 4, btop - 4, bx1 + 4, btop], fill="#1f2250")
+    for row in range(8):
+        for col in range(5):
+            wx, wy = bx0 + 12 + col * 24, btop + 14 + row * 34
+            if wy > LH:
+                continue
+            mine = (row == 2 and col == 2)
+            if mine:
+                flick = 0.85 + 0.15 * math.sin(t * 9)
+                d.rectangle([wx - 1, wy - 1, wx + 15, wy + 19], fill=mix("#16183d", "#5fd0ff", 0.35 * flick))
+                d.rectangle([wx, wy, wx + 14, wy + 18], fill=mix("#2a6f9a", "#8fe3ff", flick))
+                d.rectangle([wx + 4, wy + 8, wx + 10, wy + 18], fill="#0c1430")  # silhueta
+                d.ellipse([wx + 5, wy + 4, wx + 9, wy + 9], fill="#0c1430")
+            else:
+                on = random.Random(row * 9 + col).random() < 0.12
+                d.rectangle([wx, wy, wx + 14, wy + 18], fill="#4a3a28" if on else "#0d0f28")
+    # vinheta de rua
+    d.rectangle([0, 740 - cam, LW, LH], fill="#0a0b1e")
+    return img, [("cap_small", "22 de dezembro", 0.6, 5.8)]
+
+
+def room_back(t, typing=True):
+    img = Image.new("RGB", (LW, LH))
+    grad(img, 0, LH - 1, "#121433", "#0b0c22")
+    d = ImageDraw.Draw(img)
+    # janela
+    d.rectangle([12, 34, 100, 150], fill="#2a2d55")
+    win = Image.new("RGB", (80, 108))
+    grad(win, 0, 107, "#05071c", "#1c1b48")
+    wd = ImageDraw.Draw(win)
+    for x, y, ph, sz in STARS[:30]:
+        if y < 70:
+            wd.point((x % 80, y % 70), fill=mix("#05071c", "#ffffff", 0.5 + 0.5 * math.sin(t * 2 + ph)))
+    wd.ellipse([52, 12, 68, 28], fill="#f4ecd2")
+    wd.ellipse([56, 10, 72, 26], fill="#0a0c26")
+    r = random.Random(2)
+    x = 0
+    while x < 80:
+        w, h = r.randint(8, 16), r.randint(20, 50)
+        wd.rectangle([x, 108 - h, x + w, 108], fill="#0e1030")
+        for wy in range(108 - h + 4, 106, 6):
+            if r.random() < 0.4:
+                wd.point((x + 3, wy), fill="#ffd27a")
+        x += w + 1
+    img.paste(win, (16, 38))
+    d.rectangle([55, 38, 57, 146], fill="#2a2d55")
+    d.rectangle([16, 90, 96, 92], fill="#2a2d55")
+    d.rectangle([8, 150, 104, 156], fill="#33366a")
+    # prateleira com led quente, planta e globo
+    d.rectangle([176, 102, 262, 106], fill="#4a3424")
+    for i in range(8):
+        d.line([(176, 107 + i), (262, 107 + i)], fill=mix("#121433", "#ffb35c", 0.45 * (1 - i / 8)))
+    d.rectangle([190, 86, 204, 101], fill="#22232b")
+    for k in range(14):
+        lx = 196 + int(10 * math.sin(k * 1.3))
+        ly = 80 + k * 4
+        d.ellipse([lx - 3, ly - 2, lx + 3, ly + 2], fill=["#2f6b3a", "#3f8a48", "#255a31"][k % 3])
+    d.ellipse([226, 82, 246, 101], fill="#1c2030")
+    d.arc([226, 82, 246, 101], 200, 340, fill="#c9a24a")
+    d.rectangle([234, 100, 238, 102], fill="#c9a24a")
+    # monitor
+    mx0, my0, mx1, my1 = 42, 168, 228, 290
+    glow = Image.new("RGBA", (LW, LH), (0, 0, 0, 0))
+    gd = ImageDraw.Draw(glow)
+    for i in range(10, 0, -1):
+        gd.rectangle([mx0 - i * 5, my0 - i * 4, mx1 + i * 5, my1 + i * 4], fill=(70, 170, 255, 5))
+    img.paste(Image.alpha_composite(img.convert("RGBA"), glow).convert("RGB"))
+    d = ImageDraw.Draw(img)
+    d.rectangle([mx0 - 4, my0 - 4, mx1 + 4, my1 + 4], fill="#06070d")
+    d.rectangle([mx0, my0, mx1, my1], fill="#0a0f1e")
+    # IDE: barra lateral, título, código
+    d.rectangle([mx0, my0, mx0 + 26, my1], fill="#0d1326")
+    d.rectangle([mx0, my0, mx1, my0 + 6], fill="#111833")
+    for i, c in enumerate(["#ff5f57", "#febc2e", "#28c840"]):
+        d.rectangle([mx0 + 30 + i * 4, my0 + 2, mx0 + 31 + i * 4, my0 + 3], fill=c)
+    crow(img, mx0 + 13, my0 + 18, 0.17, alpha=0.75)
+    d = ImageDraw.Draw(img)
+    for i in range(7):
+        d.rectangle([mx0 + 4, my0 + 34 + i * 7, mx0 + 6 + (i * 5) % 14, my0 + 35 + i * 7], fill="#2d3658")
+    draw_code(img, mx0 + 30, my0 + 10, mx1 - mx0 - 34, my1 - my0 - 18, t * 9, unit=1, line_h=5)
+    d.rectangle([mx0, my1 - 6, mx1, my1], fill="#111833")
+    d.rectangle([mx1 - 22, my1 - 4, mx1 - 4, my1 - 3], fill="#8a93b8")
+    d.rectangle([128, my1 + 4, 142, my1 + 20], fill="#0b0c14")
+    d.rectangle([110, my1 + 18, 160, my1 + 22], fill="#0b0c14")
+    # mesa de madeira
+    d.rectangle([0, 312, LW, 336], fill="#4a2f20")
+    d.rectangle([0, 312, LW, 315], fill="#6a4630")
+    d.rectangle([0, 336, LW, LH], fill="#0b0c1c")
+    # caneca com vapor
+    d.rectangle([222, 292, 236, 312], fill="#e9e6df")
+    d.rectangle([236, 297, 240, 306], fill="#e9e6df")
+    for j in range(6):
+        yy = 288 - j * 4 - (t * 8) % 4
+        xx = 229 + int(2 * math.sin(t * 2 + j))
+        d.point((xx, yy), fill=mix("#121433", "#9aa0c0", 0.6 - j * 0.09))
+    # Pablo de costas
+    bob = int(round(math.sin(t * 1.3) * 0.8))
+    tp = (math.sin(t * 17) > 0.3) if typing else False
+    ox = 135
+    oy = 352 + bob
+    d.polygon([(20, LH), (40, 420), (84, 398), (118, 390), (152, 390), (186, 398), (230, 420), (250, LH)], fill=NAVY)
+    d.polygon([(40, 420), (84, 398), (96, 404), (56, 432), (46, LH), (20, LH)], fill=NAVY_DK)
+    d.polygon([(230, 420), (186, 398), (174, 404), (214, 432), (224, LH), (250, LH)], fill=NAVY_DK)
+    d.polygon([(112, 390), (158, 390), (150, 402), (120, 402)], fill=NAVY_HI)
+    # braços para o teclado
+    d.polygon([(46, 432 + (1 if tp else 0)), (76, 400), (92, 392), (88, 412), (60, 448)], fill=NAVY_DK)
+    d.polygon([(224, 432 + (0 if tp else 1)), (194, 400), (178, 392), (182, 412), (210, 448)], fill=NAVY_DK)
+    d.rectangle([118, oy + 18, 152, oy + 42], fill=SKIN["shade"])
+    d.ellipse([ox - 36, oy - 46, ox - 26, oy - 22], fill=SKIN["shade"])
+    d.ellipse([ox + 26, oy - 46, ox + 36, oy - 22], fill=SKIN["shade"])
+    d.ellipse([ox - 32, oy - 70, ox + 32, oy + 22], fill=HAIR)
+    for a in range(5):
+        d.arc([ox - 28 + a * 3, oy - 66 + a * 2, ox + 28 - a * 3, oy + 10], 200, 330, fill=HAIR_HI)
+    # luz de monitor na borda do cabelo
+    d.arc([ox - 32, oy - 70, ox + 32, oy + 22], 220, 320, fill="#3a6a9a")
+    d.ellipse([ox - 2, oy + 14, ox + 2, oy + 18], fill=SKIN["deep"])
+    return img
+
+
+def scene_room(t, u):
+    img = room_back(t)
+    return img, []
+
+
+DIG = {
+    "0": ["111", "101", "101", "101", "111"], "1": ["010", "110", "010", "010", "111"],
+    "2": ["111", "001", "111", "100", "111"], "3": ["111", "001", "111", "001", "111"],
+    "4": ["101", "101", "111", "001", "001"], "5": ["111", "100", "111", "001", "111"],
+    "6": ["111", "100", "111", "101", "111"], "7": ["111", "001", "010", "010", "010"],
+    "8": ["111", "101", "111", "101", "111"], "9": ["111", "101", "111", "001", "111"],
+    ":": ["0", "1", "0", "1", "0"],
+}
+
+
+def big_time(img, text, cx, y, px, color):
+    d = ImageDraw.Draw(img)
+    widths = [len(DIG[ch][0]) * px + px for ch in text]
+    x = cx - sum(widths) // 2
+    for ch, w in zip(text, widths):
+        for ry, row in enumerate(DIG[ch]):
+            for rx, v in enumerate(row):
+                if v == "1":
+                    d.rectangle([x + rx * px, y + ry * px, x + rx * px + px - 1, y + ry * px + px - 1], fill=color)
+        x += w
+
+
+def scene_clock(t, u):
+    img = Image.new("RGB", (LW, LH), "#0a0f1e")
+    draw_code(img, 6, 20, LW - 12, 300, t * 14, unit=3, line_h=14, dim=0.35)
+    d = ImageDraw.Draw(img)
+    # barra de tarefas ampliada
+    d.rectangle([0, 300, LW, LH], fill="#0d1428")
+    d.rectangle([0, 300, LW, 303], fill="#1c2750")
+    flip = 1.6
+    txt = "02:59" if u < flip else "03:00"
+    flash = 1 - P(u, flip, flip + 0.6)
+    col = mix("#e8ecff", "#ffffff", 0)
+    if u >= flip:
+        col = mix("#7fdcff", "#ffffff", flash)
+        for i in range(6, 0, -1):
+            d.rectangle([60 - i * 3, 340 - i * 3, 210 + i * 3, 400 + i * 3], fill=mix("#0d1428", "#3aa8ff", 0.06 * flash * (7 - i)))
+    big_time(img, txt, LW // 2, 345, 8, col)
+    texts = [("text", "terça-feira, 22/12/2026", W // 2, 1690, 48, "#a8b2d8" if u < flip else mix("#a8b2d8", "#ffffff", 0.6))]
+    return img, texts
+
+
+def scene_face(t, u):
+    img = Image.new("RGB", (LW, LH))
+    grad(img, 0, LH - 1, "#0d0f26", "#090a1a")
+    d = ImageDraw.Draw(img)
+    # bokeh de fundo (led da prateleira e cidade)
+    for i, (bx, by, c) in enumerate([(30, 60, "#ffb35c"), (60, 40, "#ffb35c"), (230, 90, "#5fd0ff"), (250, 150, "#ffd27a"), (20, 200, "#5fd0ff")]):
+        r = 9 + (i % 3) * 3
+        d.ellipse([bx - r, by - r, bx + r, by + r], fill=mix("#0d0f26", c, 0.16))
+    push = int(ease_io(P(u, 0, 10)) * 6)
+    light = 0.17 + 0.04 * math.sin(t * 7) + 0.02 * math.sin(t * 13)
+    brow = ease(P(u, 0.7, 1.1)) * (1 - P(u, 2.2, 3.0) * 0.6)
+    smile = ease_io(P(u, 1.9, 3.3))
+    blink = 1.0 if (1.75 < u < 1.88) or (7.6 < u < 7.72) else 0.0
+    gl = P(u, 2.8, 3.6)
+    k = ease_io(P(u, 3.8, 7.6))
+    ta = 1 - P(u, 8.8, 9.6)
+    look = (2, 2) if u < 0.7 else (0, 0)
+    draw_head(img, 135, 200 - push, 1.18 + push * 0.004, smile=smile, blink=blink, brow=brow, look=look,
+              glisten=gl, tear=(k, ta if u > 3.8 else 0), light=light)
+    # reflexo de código no rosto
+    lay = Image.new("RGBA", (LW, LH), (0, 0, 0, 0))
+    ld = ImageDraw.Draw(lay)
+    ld.rectangle([0, 0, 1, 1], fill=(0, 0, 0, 0))
+    img = Image.alpha_composite(img.convert("RGBA"), lay).convert("RGB")
+    return img, []
+
+
+SKY_KEYS = [(0.0, ("#060820", "#1d1c4b")), (0.35, ("#1f1a4a", "#6a3f78")), (0.6, ("#e06a5a", "#ffc27a")), (1.0, ("#69b7ea", "#d9f0ff"))]
+
+
+def sky_at(k):
+    for i in range(len(SKY_KEYS) - 1):
+        a, ca = SKY_KEYS[i]
+        b, cb = SKY_KEYS[i + 1]
+        if k <= b:
+            q = (k - a) / (b - a)
+            return mix(ca[0], cb[0], q), mix(ca[1], cb[1], q)
+    return hexc(SKY_KEYS[-1][1][0]), hexc(SKY_KEYS[-1][1][1])
+
+
+def scene_timelapse(t, u):
+    k = ease_io(P(u, 0.2, 4.6))
+    top, bot = sky_at(k)
+    img = Image.new("RGB", (LW, LH))
+    grad(img, 0, 340, top, bot)
+    d = ImageDraw.Draw(img)
+    for x, y, ph, sz in STARS:
+        if y < 300:
+            a = (1 - P(k, 0.1, 0.45)) * (0.5 + 0.5 * math.sin(t * 2 + ph))
+            if a > 0.05:
+                d.point((x, y), fill=mix(top, "#ffffff", a))
+    # sol
+    sy = int(330 - 210 * P(k, 0.4, 1.0))
+    if k > 0.38:
+        for i in range(5, 0, -1):
+            d.ellipse([200 - 16 - i * 6, sy - 16 - i * 6, 200 + 16 + i * 6, sy + 16 + i * 6], fill=mix(bot, "#ffe6a0", 0.12 * (6 - i) / 5))
+        d.ellipse([184, sy - 16, 216, sy + 16], fill="#fff1c2")
+    # nuvens que passam rápido
+    for i in range(4 if k > 0.42 else 0):
+        cx = (i * 90 + u * 70) % (LW + 80) - 40
+        cy = 80 + i * 45
+        cc = mix(mix("#1a1a40", "#ffd9b0", P(k, 0.4, 0.7)), "#ffffff", P(k, 0.7, 1.0))
+        d.ellipse([cx, cy, cx + 50, cy + 12], fill=cc)
+        d.ellipse([cx + 14, cy - 6, cx + 38, cy + 8], fill=cc)
+    city(img, 340, t, palette=(mix("#0b0d22", "#5a6a8a", k), mix("#121433", "#6a7a9a", k)), lights=1 - k)
+    # moldura da janela e parede
+    wall = mix("#0d0f26", "#e8d2b4", k)
+    d.rectangle([0, 0, LW, 40], fill=wall)
+    d.rectangle([0, 0, 16, LH], fill=wall)
+    d.rectangle([LW - 16, 0, LW, LH], fill=wall)
+    d.rectangle([0, 340, LW, LH], fill=wall)
+    frame = mix("#2a2d55", "#ffffff", k)
+    d.rectangle([12, 36, LW - 12, 44], fill=frame)
+    d.rectangle([12, 36, 20, 344], fill=frame)
+    d.rectangle([LW - 20, 36, LW - 12, 344], fill=frame)
+    d.rectangle([132, 36, 138, 344], fill=frame)
+    d.rectangle([8, 338, LW - 8, 350], fill=frame)
+    # luz entrando no chão/parede
+    if k > 0.5:
+        lay = Image.new("RGBA", (LW, LH), (0, 0, 0, 0))
+        ld = ImageDraw.Draw(lay)
+        ld.polygon([(20, 350), (250, 350), (300, LH), (-40, LH)], fill=(255, 220, 160, int(60 * P(k, 0.5, 1))))
+        img = Image.alpha_composite(img.convert("RGBA"), lay).convert("RGB")
+    mins = int(3 * 60 + (7 * 60 + 41 - 3 * 60) * k)
+    hhmm = f"{mins // 60:02d}:{mins % 60:02d}"
+    big_time(img, hhmm, LW // 2, 400, 5, mix("#e8ecff", "#2a2d55", k))
+    return img, []
+
+
+def morning_wall(img, warm=0.0):
+    grad(img, 0, LH - 1, mix("#f2dcc0", "#ffe7c4", warm), "#d9b996")
+    d = ImageDraw.Draw(img)
+    lay = Image.new("RGBA", (LW, LH), (0, 0, 0, 0))
+    ld = ImageDraw.Draw(lay)
+    for i in range(3):
+        x = 20 + i * 50
+        ld.polygon([(x, 0), (x + 30, 0), (x + 150, LH), (x + 100, LH)], fill=(255, 245, 210, 38))
+    return Image.alpha_composite(img.convert("RGBA"), lay).convert("RGB")
+
+
+def phone_frame(img, x0, y0, x1, y1, screen_top, screen_bot):
+    d = ImageDraw.Draw(img)
+    d.rounded_rectangle([x0, y0, x1, y1], radius=14, fill="#101117")
+    d.rounded_rectangle([x0 + 1, y0 + 1, x1 - 1, y1 - 1], radius=13, outline="#2a2c36")
+    grad(img, y0 + 7, y1 - 7, screen_top, screen_bot, x0 + 6, x1 - 6)
+    d.rounded_rectangle([(x0 + x1) // 2 - 14, y0 + 9, (x0 + x1) // 2 + 14, y0 + 14], radius=3, fill="#101117")
+
+
+def baby_icon(img, x, y, s=1):
+    d = ImageDraw.Draw(img)
+    d.ellipse([x, y, x + 12 * s, y + 12 * s], fill="#ffd9c0")
+    d.rectangle([x + 3 * s, y + 5 * s, x + 4 * s, y + 6 * s], fill="#3a2a22")
+    d.rectangle([x + 8 * s, y + 5 * s, x + 9 * s, y + 6 * s], fill="#3a2a22")
+    d.rectangle([x + 5 * s, y + 9 * s, x + 7 * s, y + 9 * s], fill="#d8826a")
+    d.pieslice([x - 1, y - 2, x + 13 * s, y + 8 * s], 180, 360, fill="#7fb4ff")
+
+
+def heart(img, x, y, s, c="#ff5a7a"):
+    d = ImageDraw.Draw(img)
+    for ry, row in enumerate(["0110110", "1111111", "1111111", "0111110", "0011100", "0001000"]):
+        for rx, v in enumerate(row):
+            if v == "1":
+                d.rectangle([x + rx * s, y + ry * s, x + rx * s + s - 1, y + ry * s + s - 1], fill=c)
+
+
+def scene_phone(t, u):
+    img = Image.new("RGB", (LW, LH))
+    img = morning_wall(img)
+    d = ImageDraw.Draw(img)
+    # mesa e planta de manhã
+    d.rectangle([0, 400, LW, LH], fill="#8a5a3c")
+    d.rectangle([0, 400, LW, 404], fill="#a87050")
+    shake = int(round(math.sin(u * 60) * 1.2)) if 1.0 < u < 1.6 else 0
+    rise = int((1 - ease(P(u, 0, 0.8))) * 120)
+    x0, y0, x1, y1 = 62 + shake, 120 + rise, 208 + shake, 440 + rise
+    phone_frame(img, x0, y0, x1, y1, "#3b4c8a", "#c9799a")
+    d = ImageDraw.Draw(img)
+    # mão segurando
+    d.ellipse([40 + shake, 330 + rise, 90 + shake, 470 + rise], fill=SKIN["base"])
+    d.ellipse([186 + shake, 300 + rise, 214 + shake, 350 + rise], fill=SKIN["shade"])
+    d.ellipse([190 + shake, 340 + rise, 218 + shake, 390 + rise], fill=SKIN["shade"])
+    d.polygon([(30, LH), (60, 420 + rise), (110, 470 + rise), (120, LH)], fill=NAVY)
+    texts = []
+    sy = (y0 + 50) * S
+    texts.append(("text", "07:41", (x0 + x1) // 2 * S, sy, 112, "#ffffff"))
+    texts.append(("text", "terça-feira, 22 de dezembro", (x0 + x1) // 2 * S, sy + 92, 30, "#f0e8ff"))
+    # notificação
+    k = ease(P(u, 1.0, 1.4))
+    if k > 0:
+        ny = int(y0 + 120 - (1 - k) * 30)
+        lay = Image.new("RGBA", (LW, LH), (0, 0, 0, 0))
+        ImageDraw.Draw(lay).rounded_rectangle([x0 + 10, ny, x1 - 10, ny + 52], radius=8, fill=(245, 246, 250, int(235 * k)))
+        img = Image.alpha_composite(img.convert("RGBA"), lay).convert("RGB")
+        if k > 0.6:
+            dd = ImageDraw.Draw(img)
+            dd.ellipse([x0 + 16, ny + 8, x0 + 34, ny + 26], fill="#2c3a6c")
+            dd.ellipse([x0 + 21, ny + 11, x0 + 29, ny + 19], fill=SKIN["base"])
+            dd.rectangle([x0 + 21, ny + 11, x0 + 29, ny + 13], fill=HAIR)
+            texts.append(("textl", "Jarde", (x0 + 40) * S, (ny + 6) * S, 34, "#16171a"))
+            texts.append(("textr", "agora", (x1 - 16) * S, (ny + 8) * S, 24, "#7a7f8c"))
+            texts.append(("textl", "Ele nasceu!", (x0 + 40) * S, (ny + 22) * S, 36, "#2a2c36"))
+            baby_icon(img, x0 + 112, ny + 25, 1)
+            heart(img, x0 + 100 + 30, ny + 40, 1, "#4c8dff")
+    return img, texts
+
+
+def bubble(img, texts, x, y, w_full, lines, f_size, *, color="#f5f6fa", text_c="#16171a", tail="down", tail_x=None, alpha=1.0):
+    """Balão pixel. x,y = canto superior esquerdo (baixa res)."""
+    pad = 16
+    lh = int(f_size * 1.25)
+    bw = int(math.ceil((w_full + 2 * pad) / S))
+    bh = int(math.ceil((len(lines) * lh + 2 * pad) / S))
+    d = ImageDraw.Draw(img)
+    c = hexc(color)
+    d.rectangle([x + 2, y, x + bw - 3, y + bh - 1], fill=c)
+    d.rectangle([x, y + 2, x + bw - 1, y + bh - 3], fill=c)
+    d.rectangle([x + 1, y + 1, x + bw - 2, y + bh - 2], fill=c)
+    # sombra pixel
+    d.rectangle([x + 3, y + bh, x + bw - 1, y + bh + 1], fill=mix(c, "#000000", 0.45))
+    tx = tail_x if tail_x is not None else x + bw - 18
+    if tail == "down":
+        for i in range(6):
+            d.rectangle([tx + i, y + bh - 1 + i, tx + 6, y + bh - 1 + i], fill=c)
+    for i, ln in enumerate(lines):
+        texts.append(("textl", ln, x * S + pad, y * S + pad + i * lh, f_size, text_c))
+    return bw, bh
+
+
+def type_text(full, k):
+    n = int(len(full) * cl(k))
+    return full[:n]
+
+
+MSG_MAE = "Feliz aniversário, mãe! Tenho muito orgulho da senhora. Mais tarde estaremos juntos comemorando."
+MSG_JARDE = ("Einar nasceu no meu aniversário de casamento, 22/12, e o José nasceu no meu aniversário "
+             "de noivado com a Caroline. Difícil esquecer o aniversário dos dois prodígios kkk")
+
+
+def send_scene(t, u, msg, to, f_size, type_dur):
+    img = Image.new("RGB", (LW, LH))
+    img = morning_wall(img, 0.3)
+    d = ImageDraw.Draw(img)
+    d.rectangle([0, 0, LW, LH], outline=None)
+    # janela de manhã atrás
+    d.rectangle([150, 60, 262, 200], fill="#ffffff")
+    grad(img, 64, 196, "#8cc9f0", "#e0f3ff", 154, 258)
+    d = ImageDraw.Draw(img)
+    d.rectangle([205, 60, 207, 200], fill="#ffffff")
+    smile = 0.55 + 0.35 * ease(P(u, 0.6, 1.6))
+    blink = 1.0 if 2.3 < u < 2.42 else 0.0
+    draw_head(img, 135, 330, 0.62, smile=smile, blink=blink, look=(0, 3), light=0.0, phone_hands=True)
+    texts = []
+    f = font(f_size, "Medium")
+    maxw = 860
+    lines_all = wrap(msg, f, maxw)
+    w_full = max(f.getlength(ln) for ln in lines_all)
+    k = P(u, 0.3, 0.3 + type_dur)
+    shown = type_text(msg, k)
+    # quebra do texto parcial seguindo as linhas finais
+    lines, acc = [], 0
+    for ln in lines_all:
+        if acc >= len(shown):
+            break
+        lines.append(shown[acc:acc + len(ln)])
+        acc += len(ln) + 1
+    send = 0.3 + type_dur + 0.5
+    fly = ease(P(u, send, send + 0.5))
+    lh = int(f_size * 1.25)
+    bh = int(math.ceil((len(lines_all) * lh + 32) / S))
+    by = int(40 + (210 - bh) - fly * 260)
+    bx = int((LW - math.ceil((w_full + 32) / S)) / 2)
+    if lines and fly < 1:
+        bubble(img, texts, bx, by, w_full, lines or [""], f_size, color="#d9fdd3" if u >= send else "#f5f6fa", tail_x=128)
+        # cursor
+        if k < 1 and int(u * 4) % 2 == 0 and lines:
+            last = lines[-1]
+            cx = bx * S + 16 + f.getlength(last)
+            cy = by * S + 16 + (len(lines) - 1) * lh
+            texts.append(("rect", cx + 4, cy + 4, cx + 10, cy + f_size, "#16171a"))
+    if u < send + 0.2:
+        texts.append(("tag", f"para: {to}", W // 2, 1050 if by < 120 else 1050, 34, "#4a4d55"))
+    if u >= send and fly < 1:
+        texts.append(("tag", "enviada ✓✓", W // 2, (by * S) - 40, 30, "#2b8a4a"))
+    return img, texts
+
+
+def recv_scene(t, u, who, msg, f_size, reply):
+    img = Image.new("RGB", (LW, LH))
+    d = ImageDraw.Draw(img)
+    if who == "mae":
+        # casa da mãe: parede clara, azulejo, geladeira (como na foto)
+        grad(img, 0, 330, "#f3efe8", "#e6dfd4")
+        d.rectangle([0, 330, LW, LH], fill="#ece8e2")
+        for y in range(340, LH, 22):
+            d.line([(0, y), (LW, y)], fill="#d6d0c8")
+        for x in range(0, LW, 34):
+            d.line([(x, 330), (x - 20, LH)], fill="#d6d0c8")
+        d.rectangle([200, 120, 262, 330], fill="#f8f8f6")
+        d.rectangle([200, 120, 262, 122], fill="#dcdcd8")
+        d.rectangle([204, 190, 206, 220], fill="#c8c8c4")
+        d.rectangle([12, 150, 70, 250], fill="#c45a3a")
+    else:
+        # Jarde: quarto de maternidade, azul claro, balão azul
+        grad(img, 0, LH - 1, "#dbe9f7", "#c4d8ee")
+        d.rectangle([0, 360, LW, LH], fill="#b6cbe2")
+        d.ellipse([200, 70, 240, 116], fill="#7fb4ff")
+        d.ellipse([208, 78, 216, 88], fill="#b9d6ff")
+        d.line([(220, 116), (214, 180)], fill="#7a8aa0")
+        d.rectangle([14, 90, 74, 150], fill="#ffffff")
+        d.rectangle([18, 94, 70, 146], fill="#a9cdee")
+    pick = P(u, 0.3, 1.1)
+    buzz = 0 < u < 0.35
+    look_down = pick > 0.6
+    laugh = 0.0
+    if who == "mae":
+        smile = 0.5 + 0.5 * ease(P(u, 1.6, 2.4))
+        draw_mom(img, 128, 300, 0.62, smile=smile, blink=1.0 if 3.2 < u < 3.32 else 0.0,
+                 look=(3, 0) if look_down else (0, 0), phone_up=pick)
+    else:
+        laugh = ease(P(u, 1.9, 2.3)) * (0.6 + 0.4 * math.sin(u * 18)) if u > 1.9 else 0.0
+        shake = int(round(math.sin(u * 30) * 1.0)) if u > 2.0 else 0
+        draw_head(img, 135 + shake, 330, 0.62, smile=0.7, blink=1.0 if laugh > 0.3 else 0.0, look=(3, 3),
+                  glasses="big", shirt="#5a7fae", shirt_hi="#7a9fd0", laugh=laugh)
+        pen = Pen(img, 135, 330, 0.62)
+        pen.poly([(60, 150 + (1 - ease(pick)) * 160), (100, 150 + (1 - ease(pick)) * 160), (102, 228 + (1 - ease(pick)) * 160), (60, 228 + (1 - ease(pick)) * 160)], "#101117")
+        pen.ell(50, 200 + (1 - ease(pick)) * 160, 82, 245 + (1 - ease(pick)) * 160, SKIN["base"])
+    texts = []
+    if buzz:
+        for sx in (-1, 1):
+            x = 135 + sx * 70
+            ImageDraw.Draw(img).line([(x, 410), (x + sx * 6, 404)], fill="#4a4d55", width=2)
+            ImageDraw.Draw(img).line([(x, 420), (x + sx * 8, 420)], fill="#4a4d55", width=2)
+    f = font(f_size, "Medium")
+    lines = wrap(msg, f, 860)
+    w_full = max(f.getlength(ln) for ln in lines)
+    k = ease(P(u, 0.9, 1.3))
+    if k > 0:
+        lh = int(f_size * 1.25)
+        bh = int(math.ceil((len(lines) * lh + 32) / S))
+        bx = int((LW - math.ceil((w_full + 32) / S)) / 2)
+        by = int(40 + (210 - bh) + (1 - k) * 20)
+        bubble(img, texts, bx, by, w_full, lines, f_size, color="#f5f6fa", tail_x=110)
+        texts.append(("tag", "Pablo", bx * S + 60, by * S - 34, 30, "#4a4d55"))
+    if reply == "heart" and u > 2.5:
+        kk = ease(P(u, 2.5, 2.8))
+        for i in range(3):
+            hy = 250 - int(((u - 2.5) * 30 + i * 20) % 70)
+            heart(img, 180 + i * 18 - int(i * 6 * kk), hy, 2, "#ff5a7a")
+    if reply == "kkk" and u > 2.6:
+        bubble(img, texts, 150, 250, font(40).getlength("kkkkkkk"), ["kkkkkkk"], 40, color="#d9fdd3", tail_x=170)
+    return img, texts
+
+
+def scene_final(t, u):
+    img = Image.new("RGB", (LW, LH))
+    k = ease_io(P(u, 0, 2.5))
+    grad(img, 0, LH - 1, mix("#2a2357", "#ffcf8a", 0.7 * k + 0.1), mix("#6a3f78", "#ffefd2", k))
+    d = ImageDraw.Draw(img)
+    # sol baixo e raios
+    lay = Image.new("RGBA", (LW, LH), (0, 0, 0, 0))
+    ld = ImageDraw.Draw(lay)
+    for i in range(7):
+        ang = -1.2 + i * 0.4 + u * 0.03
+        ld.polygon([(215, 95), (215 + 420 * math.cos(ang + 1.0 - 0.08), 95 + 420 * math.sin(ang + 1.0 - 0.08)),
+                    (215 + 420 * math.cos(ang + 1.0 + 0.08), 95 + 420 * math.sin(ang + 1.0 + 0.08))], fill=(255, 250, 230, 26))
+    img = Image.alpha_composite(img.convert("RGBA"), lay).convert("RGB")
+    d = ImageDraw.Draw(img)
+    for i in range(6, 0, -1):
+        d.ellipse([215 - 16 - i * 7, 95 - 16 - i * 7, 215 + 16 + i * 7, 95 + 16 + i * 7], fill=mix(img.getpixel((215, 20)), "#fff4d6", 0.1 * (7 - i)))
+    d.ellipse([199, 79, 231, 111], fill="#fffaf0")
+    # partículas: corações e estrelinhas subindo
+    r = random.Random(9)
+    for i in range(26):
+        x = r.randint(0, LW)
+        sp = r.uniform(8, 18)
+        y = LH - ((u * sp + r.randint(0, LH)) % (LH + 20))
+        if r.random() < 0.4:
+            heart(img, x, int(y), 1, r.choice(["#ff7a95", "#ffffff"]))
+        else:
+            d.rectangle([x, int(y), x + 1, int(y) + 1], fill="#ffffff")
+    blink = 1.0 if (2.9 < u < 3.02) or (6.0 < u < 6.12) else 0.0
+    draw_head(img, 135, 236, 0.66, smile=0.95, blink=blink, look=(0, 0), light=0.0)
+    texts = []
+    return img, texts
+
+
+# --------------------------------------------------------------- roteiro
+SCENES = [
+    (0.0, 7.0, scene_exterior),
+    (7.0, 14.5, scene_room),
+    (14.5, 19.0, scene_clock),
+    (19.0, 29.0, scene_face),
+    (29.0, 34.0, scene_timelapse),
+    (34.0, 40.5, scene_phone),
+    (40.5, 45.2, lambda t, u: send_scene(t, u, MSG_MAE, "Mãe", 46, 2.6)),
+    (45.2, 49.6, lambda t, u: recv_scene(t, u, "mae", MSG_MAE, 46, "heart")),
+    (49.6, 55.4, lambda t, u: send_scene(t, u, MSG_JARDE, "Jarde", 40, 3.4)),
+    (55.4, 59.4, lambda t, u: recv_scene(t, u, "jarde", MSG_JARDE, 40, "kkk")),
+    (59.4, DUR, scene_final),
+]
+
+CAPS = [  # (ini, fim, texto, posição)
+    (2.2, 6.6, "Mais uma madrugada de código.", "low"),
+    (9.0, 14.2, "Até que eu olhei o relógio...", "low"),
+    (16.3, 18.9, "03:00. Já era 22 de dezembro.", "top"),
+    (20.2, 23.6, "Era aniversário da minha mãe.", "low"),
+    (24.3, 28.8, "Tudo o que eu sou começou com ela.", "low"),
+    (30.0, 33.7, "Horas depois...", "top"),
+    (36.0, 40.3, "O filho do meu amigo de infância tinha acabado de nascer.", "top"),
+    (60.3, 63.2, "Naquele dia, a gente ia comemorar em dobro.", "low"),
+    (63.4, DUR, "Quando minha família vence, eu venço também.", "final"),
+]
+
+XFADE = 0.45
+
+
+def vignette():
+    y, x = np.mgrid[0:H, 0:W]
+    r = np.sqrt(((x - W / 2) / (W / 2)) ** 2 + ((y - H / 2) / (H / 2)) ** 2)
+    v = 1 - 0.38 * np.clip((r - 0.55) / 0.75, 0, 1) ** 1.6
+    return v[..., None].astype(np.float32)
+
+
+VIG = vignette()
+
+
+def draw_texts(img, texts):
+    d = ImageDraw.Draw(img)
+    for tx in texts:
+        kind = tx[0]
+        if kind == "rect":
+            _, x0, y0, x1, y1, c = tx
+            d.rectangle([x0, y0, x1, y1], fill=c)
+            continue
+        if kind == "cap_small":
+            continue
+        _, s, x, y, size, c = tx
+        f = font(size, "SemiBold" if kind != "text" else "Bold")
+        if kind == "text":
+            d.text((x, y), s, font=f, fill=c, anchor="mt")
+        elif kind == "textl":
+            d.text((x, y), s, font=f, fill=c, anchor="lt")
+        elif kind == "textr":
+            d.text((x, y), s, font=f, fill=c, anchor="rt")
+        elif kind == "tag":
+            d.text((x, y), s, font=f, fill=c, anchor="mt")
+
+
+def draw_caption(img, t):
+    for a, b, txt, pos in CAPS:
+        if not (a <= t < b):
+            continue
+        alpha = min(P(t, a, a + 0.25), 1 - P(t, b - 0.35, b))
+        if pos == "final":
+            size, maxw = 78, 900
+        else:
+            size, maxw = 58, 900
+        f = font(size, "Bold")
+        lines = wrap(txt, f, maxw)
+        nchar = int((t - a) * 34) if pos != "final" else len(txt)
+        lh = int(size * 1.28)
+        total = len(lines) * lh
+        if pos == "top":
+            y0 = 300
+        elif pos == "final":
+            y0 = 1330
+        else:
+            y0 = 1430 - total // 2
+        lay = Image.new("RGBA", (W, H), (0, 0, 0, 0))
+        ld = ImageDraw.Draw(lay)
+        if pos == "final":
+            bw = max(f.getlength(ln) for ln in lines) + 90
+            ld.rectangle([W / 2 - bw / 2, y0 - 40, W / 2 + bw / 2, y0 + total + 100], fill=(20, 12, 30, int(140 * alpha * ease(P(t, a, a + 0.6)))))
+        if pos != "final":
+            bw = max(f.getlength(ln) for ln in lines) + 64
+            ld.rectangle([W / 2 - bw / 2, y0 - 26, W / 2 + bw / 2, y0 + total + 18], fill=(8, 9, 24, int(150 * alpha)))
+            ld.rectangle([W / 2 - bw / 2, y0 - 26, W / 2 - bw / 2 + 7, y0 + total + 18], fill=(127, 255, 158, int(200 * alpha)))
+        shown = 0
+        for i, ln in enumerate(lines):
+            vis = ln[:max(0, nchar - shown)]
+            shown += len(ln) + 1
+            if pos == "final":
+                k = ease(P(t, a + i * 0.6, a + i * 0.6 + 0.8))
+                yy = y0 + i * lh + int((1 - k) * 30)
+                al = int(255 * k * alpha)
+                ld.text((W / 2 + 5, yy + 5), ln, font=f, fill=(60, 20, 40, al // 2), anchor="mt")
+                ld.text((W / 2, yy), ln, font=f, fill=(255, 255, 255, al), anchor="mt")
+            else:
+                x = W / 2 - f.getlength(ln) / 2
+                ld.text((x + 4, y0 + i * lh + 4), vis, font=f, fill=(0, 0, 0, int(200 * alpha)))
+                ld.text((x, y0 + i * lh), vis, font=f, fill=(242, 243, 245, int(255 * alpha)))
+        if pos == "final":
+            kk = ease(P(t, a + 1.4, a + 2.2))
+            ld.text((W / 2, y0 + total + 40), "22.12", font=font(40, "Medium"), fill=(255, 255, 255, int(200 * kk * alpha)), anchor="mt")
+        img = Image.alpha_composite(img.convert("RGBA"), lay).convert("RGB")
+    return img
+
+
+def render_scene(fn, t, a):
+    low, texts = fn(t, t - a)
+    up = low.resize((W, H), Image.NEAREST)
+    draw_texts(up, texts)
+    for tx in texts:
+        if tx[0] == "cap_small":
+            _, s, a0, b0 = tx
+            u = t - a
+            al = min(P(u, a0, a0 + 0.5), 1 - P(u, b0 - 0.5, b0))
+            if al > 0:
+                lay = Image.new("RGBA", (W, H), (0, 0, 0, 0))
+                ImageDraw.Draw(lay).text((W / 2, 300), s.upper(), font=font(44, "Medium"), fill=(200, 210, 255, int(220 * al)), anchor="mt")
+                up = Image.alpha_composite(up.convert("RGBA"), lay).convert("RGB")
+    return up
+
+
+def frame(t):
+    cur = None
+    for i, (a, b, fn) in enumerate(SCENES):
+        if a <= t < b or (i == len(SCENES) - 1 and t >= a):
+            cur = i
+            break
+    a, b, fn = SCENES[cur]
+    img = render_scene(fn, t, a)
+    if cur + 1 < len(SCENES) and t > b - XFADE:
+        na, nb, nfn = SCENES[cur + 1]
+        nxt = render_scene(nfn, t, na)
+        img = Image.blend(img, nxt, P(t, b - XFADE, b))
+    img = draw_caption(img, t)
+    arr = np.asarray(img).astype(np.float32) * VIG
+    fade = min(P(t, 0, 1.2), 1 - P(t, DUR - 1.6, DUR))
+    arr *= fade
+    return Image.fromarray(np.clip(arr, 0, 255).astype(np.uint8))
+
+
+def main():
+    os.makedirs(OUT, exist_ok=True)
+    if sys.argv[1] == "test":
+        os.makedirs(os.path.join(OUT, "frames"), exist_ok=True)
+        for ts in sys.argv[2:]:
+            t = float(ts)
+            frame(t).save(os.path.join(OUT, "frames", f"f_{t:06.2f}.jpg"), quality=85)
+        return
+    ff = imageio_ffmpeg.get_ffmpeg_exe()
+    dst = os.path.join(OUT, "video-sem-audio.mp4")
+    p = subprocess.Popen([ff, "-v", "error", "-y", "-f", "rawvideo", "-pix_fmt", "rgb24", "-s", f"{W}x{H}", "-r", str(FPS),
+                          "-i", "-", "-c:v", "libx264", "-pix_fmt", "yuv420p", "-crf", "16", "-preset", "medium", dst],
+                         stdin=subprocess.PIPE)
+    n = int(DUR * FPS)
+    for i in range(n):
+        p.stdin.write(frame(i / FPS).tobytes())
+        if i % 150 == 0:
+            print(f"{i}/{n}", flush=True)
+    p.stdin.close()
+    p.wait()
+    print("ok", dst)
+
+
+if __name__ == "__main__":
+    main()
