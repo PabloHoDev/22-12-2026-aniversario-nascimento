@@ -245,6 +245,8 @@ def draw_head(img, cx, cy, s, *, skin=SKIN, smile=0.0, blink=0.0, brow=0.0,
     # bigode
     pen.poly([(-19, 37), (-10, 33), (0, 34), (10, 33), (19, 37), (13, 39), (0, 37), (-13, 39)], mix(sk["shade"], BEARD, 0.72))
 
+    # sinal sutil na bochecha esquerda dele
+    pen.rect(27, 19, 29.2, 21.2, mix(sk["shade"], "#3a2219", 0.55))
     # nariz
     pen.line([(-2, -2), (-4, 22)], sk["shade"], 2)
     pen.poly([(-10, 24), (-4, 20), (4, 20), (10, 24), (8, 29), (-8, 29)], sk["shade"])
@@ -264,7 +266,10 @@ def draw_head(img, cx, cy, s, *, skin=SKIN, smile=0.0, blink=0.0, brow=0.0,
             pen.rect(ix - 3, max(1 - hh, iy - 3), ix + 3, min(1 + hh, iy + 3), "#2b1a12")
             pen.dot(ix - 2, iy - 2, "#ffffff")
             if glisten > 0:
-                pen.line([(ex - 7, 1 + hh + 1), (ex + 7, 1 + hh + 1)], mix(sk["base"], "#bfefff", glisten), 1)
+                # olhos marejados: lágrima acumulada na pálpebra de baixo, sem escorrer
+                pen.rect(ex - 7, 1 + hh - 0.6, ex + 7, 1 + hh + 1.2, mix(sk["base"], "#bfefff", 0.85 * glisten))
+                pen.dot(ix + 1.5, iy + 1, mix("#2b1a12", "#ffffff", glisten))
+                pen.dot(ex - 5, 1 + hh - 0.6, mix(sk["base"], "#ffffff", glisten))
         # pálpebra superior
         pen.line([(ex - 9, 1 - hh - 1), (ex + 9, 1 - hh - 1)], "#3a221b", 2)
         if smile > 0.3:
@@ -564,7 +569,65 @@ def scene_exterior(t, u):
                 d.rectangle([wx, wy, wx + 14, wy + 18], fill="#4a3a28" if on else "#0d0f28")
     # vinheta de rua
     d.rectangle([0, 740 - cam, LW, LH], fill="#0a0b1e")
-    return img, [("cap_small", "22 de dezembro", 0.6, 5.8)]
+    # entra na minha janela (como na versão 3D)
+    z = ease_io(P(u, 4.4, 6.6))
+    if z > 0:
+        wx, wy = bx0 + 12 + 2 * 24, btop + 14 + 2 * 34
+        sx0, sy0, sx1, sy1 = wx - 5, wy - 5, wx + 20, wy + 24
+        rx0 = int(sx0 + (0 - sx0) * z)
+        ry0 = int(sy0 + (0 - sy0) * z)
+        rx1 = int(sx1 + (LW - sx1) * z)
+        ry1 = int(sy1 + (LH - sy1) * z)
+        close = window_closeup(t).resize((max(1, rx1 - rx0), max(1, ry1 - ry0)), Image.NEAREST)
+        mask = Image.new("L", close.size, int(255 * min(1, 0.35 + z * 1.6)))
+        img.paste(close, (rx0, ry0), mask)
+    return img, [("cap_small", "22 de dezembro", 0.6, 4.6)]
+
+
+def window_closeup(t):
+    """Minha janela vista de fora: silhueta de costas, de óculos, na frente do monitor."""
+    img = Image.new("RGB", (LW, LH), "#262b60")
+    d = ImageDraw.Draw(img)
+    for y in range(0, LH, 12):
+        d.line([(0, y), (LW, y)], fill="#2a3068")
+    x0, y0, x1, y1 = 28, 96, 242, 372
+    d.rectangle([x0 - 8, y0 - 8, x1 + 8, y1 + 14], fill="#3a4180")
+    d.rectangle([x0 - 12, y1 + 8, x1 + 12, y1 + 18], fill="#4a5296")
+    d.rectangle([x0, y0, x1, y1], fill="#0d1130")
+    # brilho do monitor no quarto
+    glow = Image.new("RGBA", (LW, LH), (0, 0, 0, 0))
+    gd = ImageDraw.Draw(glow)
+    for i in range(12, 0, -1):
+        gd.rectangle([70 - i * 6, 150 - i * 5, 200 + i * 6, 262 + i * 5], fill=(70, 170, 255, 6))
+    img.paste(Image.alpha_composite(img.convert("RGBA"), glow).convert("RGB"))
+    d = ImageDraw.Draw(img)
+    # monitor com código subindo e o corvo no canto
+    mx0, my0, mx1, my1 = 66, 146, 204, 252
+    d.rectangle([mx0 - 4, my0 - 4, mx1 + 4, my1 + 4], fill="#06070d")
+    d.rectangle([mx0, my0, mx1, my1], fill="#0a0f1e")
+    d.rectangle([mx0, my0, mx0 + 20, my1], fill="#0d1326")
+    crow(img, mx0 + 10, my0 + 13, 0.13, alpha=0.75)
+    draw_code(img, mx0 + 24, my0 + 6, mx1 - mx0 - 28, my1 - my0 - 10, t * 9, unit=1, line_h=5)
+    d = ImageDraw.Draw(img)
+    d.rectangle([128, my1 + 4, 142, my1 + 18], fill="#06070d")
+    d.rectangle([40, 300, 230, 310], fill="#2a1d18")
+    # silhueta de costas (cabelo, orelhas, hastes dos óculos, ombros)
+    bob = int(round(math.sin(t * 1.3) * 0.8))
+    cx, cy = 135, 300 + bob
+    sil, rim = "#0a0d22", "#3f8fd0"
+    d.polygon([(40, y1), (60, cy + 40), (100, cy + 26), (170, cy + 26), (210, cy + 40), (230, y1)], fill=sil)
+    d.line([(60, cy + 40), (100, cy + 26), (170, cy + 26), (210, cy + 40)], fill=rim, width=1)
+    d.rectangle([122, cy + 14, 148, cy + 30], fill=sil)
+    d.ellipse([cx - 32, cy - 34, cx - 22, cy - 12], fill=sil)
+    d.ellipse([cx + 22, cy - 34, cx + 32, cy - 12], fill=sil)
+    d.ellipse([cx - 28, cy - 58, cx + 28, cy + 18], fill=sil)
+    d.arc([cx - 28, cy - 58, cx + 28, cy + 18], 190, 350, fill=rim)
+    d.line([(cx - 30, cy - 30), (cx - 26, cy - 22)], fill="#000000", width=2)
+    d.line([(cx + 30, cy - 30), (cx + 26, cy - 22)], fill="#000000", width=2)
+    # moldura da janela por cima
+    d.rectangle([x0 - 8, y0 - 8, x1 + 8, y0], fill="#3a4180")
+    d.rectangle([133, y0, 137, y1], fill="#3a4180")
+    return img
 
 
 def room_back(t, typing=True):
@@ -728,7 +791,8 @@ def scene_face(t, u):
     smile = ease_io(P(u, 1.9, 3.3))
     blink = 1.0 if (1.75 < u < 1.88) or (7.6 < u < 7.72) else 0.0
     look = (2, 2) if u < 0.7 else (0, 0)
-    draw_head(img, 135, 200 - push, 1.18 + push * 0.004, smile=smile, blink=blink, brow=brow, look=look, light=light)
+    draw_head(img, 135, 200 - push, 1.18 + push * 0.004, smile=smile, blink=blink, brow=brow, look=look, light=light,
+              glisten=ease(P(u, 2.6, 3.6)))
     # reflexo de código no rosto
     lay = Image.new("RGBA", (LW, LH), (0, 0, 0, 0))
     ld = ImageDraw.Draw(lay)
