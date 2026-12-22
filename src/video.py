@@ -1238,9 +1238,9 @@ def draw_caption(img, t):
             continue
         alpha = min(ease(P(t, a, a + 0.4)), 1 - P(t, b - 0.4, b))
         final = pos == "final"
-        size = 82 if final else 64
+        size = 68 if final else 64
         f = font(size, "Bold")
-        lines = [ln for part in txt.split("\n") for ln in wrap(part, f, 900)]
+        lines = [ln for part in txt.split("\n") for ln in wrap(part, f, 980 if final else 900)]
         lh = int(size * 1.24)
         total = len(lines) * lh
         y0 = 300 if pos == "top" else (1320 if final else 1430 - total // 2)
