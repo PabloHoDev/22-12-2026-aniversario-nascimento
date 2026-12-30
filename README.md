@@ -52,7 +52,7 @@ começo: uma só para a minha mãe (1:09) e outra para ela e para o José (1:40)
 - As fotos que serviram de referência para os personagens ficam fora do Git.
 
 ```bash
-pip install pillow numpy imageio-ffmpeg
+pip install -r requirements.txt
 python src/video.py test mae 10 30 66  # quadros de teste em out/frames/ (versão mae ou ambos)
 python src/audio.py                    # áudio das duas versões em out/
 python src/video.py render mae         # out/video-mae-sem-audio.mp4
@@ -63,3 +63,9 @@ python src/cover.py                    # capas dos Reels em versoes-consolidadas
 
 A linha do tempo das duas versões fica em `src/timeline.py`, e as legendas para o post estão em
 [`docs/legenda-instagram.md`](docs/legenda-instagram.md).
+
+## Licença
+
+O código está sob a licença [MIT](LICENSE). Os vídeos, as capas, os personagens e este texto são da família e não
+estão licenciados para reuso. A fonte Nunito segue a [SIL Open Font License](assets/fonts/OFL.txt). Para
+contribuir, veja o [CONTRIBUTING.md](CONTRIBUTING.md).

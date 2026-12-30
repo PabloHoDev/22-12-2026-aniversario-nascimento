@@ -7,6 +7,8 @@ out/
 __pycache__/
 .env*
 node_modules/
+# configurações locais do Claude Code
+.claude/
 # vídeos finais (pesados, fora do git)
 versoes-consolidadas/*.mp4
 
