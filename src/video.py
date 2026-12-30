@@ -1048,8 +1048,8 @@ def type_text(full, k):
 
 
 MSG_MAE = "Feliz aniversário, mãe! Tenho muito orgulho da senhora. Mais tarde estaremos juntos comemorando."
-MSG_JARDE = ("Einar nasceu no meu aniversário de casamento, 22/12, e o José nasceu no meu aniversário "
-             "de noivado com a Caroline. Difícil esquecer o aniversário dos dois prodígios kkk")
+MSG_JARDE = ("Einar nasceu no meu aniversário de casamento, 22/07, e o José nasceu no meu aniversário "
+             "de noivado com a Caroline, 22/12. Difícil esquecer o aniversário dos dois prodígios kkk")
 
 
 def send_scene(t, u, msg, to, f_size, type_dur, hold=2.5, yellow=False):

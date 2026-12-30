@@ -190,6 +190,6 @@ Na edição: "Naquele dia, a gente ia comemorar em dobro." e depois "Quando minh
 | 0:30 | Horas depois... |
 | 0:36 | O filho do meu amigo de infância tinha acabado de nascer. |
 | 0:40 | Balão: Feliz aniversário, mãe! Tenho muito orgulho da senhora. Mais tarde estaremos juntos comemorando. |
-| 0:49 | Balão: Einar nasceu no meu aniversário de casamento, 22/12, e o José nasceu no meu aniversário de noivado com a Caroline. Difícil esquecer o aniversário dos dois prodígios kkk |
+| 0:49 | Balão: Einar nasceu no meu aniversário de casamento, 22/07, e o José nasceu no meu aniversário de noivado com a Caroline, 22/12. Difícil esquecer o aniversário dos dois prodígios kkk |
 | 1:00 | Naquele dia, a gente ia comemorar em dobro. |
 | 1:03 | Quando minha família vence, eu venço também. |

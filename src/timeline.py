@@ -6,8 +6,8 @@ Versões:
 """
 
 MSG_MAE = "Feliz aniversário, mãe! Tenho muito orgulho da senhora. Mais tarde estaremos juntos comemorando."
-MSG_JARDE = ("Einar nasceu no meu aniversário de casamento, 22/12, e o José nasceu no meu aniversário "
-             "de noivado com a Caroline. Difícil esquecer o aniversário dos dois prodígios kkk")
+MSG_JARDE = ("Einar nasceu no meu aniversário de casamento, 22/07, e o José nasceu no meu aniversário "
+             "de noivado com a Caroline, 22/12. Difícil esquecer o aniversário dos dois prodígios kkk")
 
 VERSIONS = ("mae", "ambos")
 
