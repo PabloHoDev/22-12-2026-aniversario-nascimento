@@ -1,5 +1,8 @@
 # Prompts por cena: versão no estilo Pixar (IA)
 
+> Rascunho de uma ideia que não foi adiante. Segue o roteiro antigo (antes do José e do Einar);
+> a versão oficial é a pixel art gerada por `src/`.
+
 ## Como usar
 
 1. **Comece pelas fichas dos personagens.** Gere primeiro a ficha de cada um (prompts abaixo),

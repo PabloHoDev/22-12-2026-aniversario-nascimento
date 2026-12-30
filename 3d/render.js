@@ -1,3 +1,4 @@
+// Versão experimental em 3D, parada no roteiro antigo (67 s). A versão oficial é a pixel art (src/).
 // Renderiza a versão 3D quadro a quadro no Edge (headless) e codifica com ffmpeg.
 // Uso: node render.js test 10 26 47.5   -> ../out/frames3d/
 //      node render.js render            -> ../out/video3d-sem-audio.mp4
@@ -14,7 +15,7 @@ const TYPES = { '.html': 'text/html', '.js': 'text/javascript', '.woff2': 'font/
 
 const server = http.createServer((req, res) => {
   const p = path.join(ROOT, decodeURIComponent(req.url.split('?')[0]));
-  if (!p.startsWith(ROOT) || !fs.existsSync(p) || fs.statSync(p).isDirectory()) { res.writeHead(404); return res.end(); }
+  if (path.relative(ROOT, p).startsWith('..') || path.isAbsolute(path.relative(ROOT, p)) || !fs.existsSync(p) || fs.statSync(p).isDirectory()) { res.writeHead(404); return res.end(); }
   res.writeHead(200, { 'Content-Type': TYPES[path.extname(p)] || 'application/octet-stream' });
   fs.createReadStream(p).pipe(res);
 });

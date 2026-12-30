@@ -1,4 +1,4 @@
-// Versão 3D do vídeo "22/12": mesmo roteiro, mesmos tempos e mesmo áudio da versão pixel art.
+// Versão 3D do vídeo "22/12", experimental: segue o roteiro antigo da pixel art (67 s, antes do José e do Einar).
 // Cada quadro é desenhado por render(t), chamado pelo render.js (Playwright), sem animação em tempo real.
 import * as THREE from 'three';
 
