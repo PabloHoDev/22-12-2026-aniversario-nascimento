@@ -1,8 +1,8 @@
 """Trilha original (piano de balada em Ré maior) + efeitos sonoros do vídeo "22/12".
 
-Gera dois arquivos em out/:
-  audio-completo.wav  -> trilha original + efeitos
-  audio-efeitos.wav   -> só efeitos (para usar a música oficial pela biblioteca do Instagram)
+Para cada versão (mae e ambos), com a duração tirada de timeline.py, gera em out/:
+  audio-<versao>-completo.wav  -> trilha original + efeitos
+  audio-<versao>-efeitos.wav   -> só efeitos (para usar a música oficial pela biblioteca do Instagram)
 
 A melodia é composta para este vídeo; não reproduz música de terceiros.
 """

@@ -2,11 +2,13 @@
 
 Toda a arte é desenhada em código numa tela de 270x480 e ampliada 4x (vizinho
 mais próximo), o que mantém o pixel nítido. Os textos são desenhados por cima,
-na resolução final, com a fonte Pixelify Sans.
+na resolução final, com a fonte Nunito. A linha do tempo vem de timeline.py.
+
+Versões: mae (só a homenagem à mãe) e ambos (mãe, José e Einar).
 
 Uso:
-  python src/video.py test 3 10 17 ...   -> quadros de teste em out/frames/
-  python src/video.py render             -> out/video-sem-audio.mp4
+  python src/video.py test ambos 3 10 17 ...   -> quadros de teste em out/frames/
+  python src/video.py render ambos             -> out/video-ambos-sem-audio.mp4
 """
 import math
 import os
@@ -319,8 +321,6 @@ def draw_head(img, cx, cy, s, *, skin=SKIN, smile=0.0, blink=0.0, brow=0.0,
         pen.ell(16, 10, 26, 19, mix(sk["base"], sk["hi"], 0.45))
 
         # barba da primeira versão, recortada pelo contorno do rosto (não passa do maxilar)
-        # barba do maxilar um pouco mais clara que o bigode
-        jaw_beard = mix(BEARD, sk["shade"], 0.25)
         face = Image.new("L", img.size, 0)
         fp = Pen(face, cx, cy, s)
         fp.ell(-47, -76, 47, 62, 255)
@@ -700,7 +700,6 @@ def scene_exterior(t, u):
         for j in range(14):
             d.point((sx - j * 2.4, sy - j), fill=mix("#1d1c4b", "#ffffff", 1 - j / 14))
     # cidade ao fundo
-    layer = Image.new("RGB", (LW, world_h), "#000000")
     city_img = Image.new("RGB", (LW, world_h - 470))
     city_img.paste((0, 0, 0), [0, 0, LW, world_h - 470])
     # prédio principal (o meu)
@@ -745,10 +744,6 @@ def scene_exterior(t, u):
     if z > 0:
         wx, wy = bx0 + 12 + 2 * 24, btop + 14 + 2 * 34
         sx0, sy0, sx1, sy1 = wx - 5, wy - 5, wx + 20, wy + 24
-        rx0 = int(sx0 + (0 - sx0) * z)
-        ry0 = int(sy0 + (0 - sy0) * z)
-        rx1 = int(sx1 + (LW - sx1) * z)
-        ry1 = int(sy1 + (LH - sy1) * z)
         # o zoom é composto em resolução cheia (render_scene), para os pixels não "pularem"
         fx0 = sx0 + (0 - sx0) * z
         fy0 = sy0 + (0 - sy0) * z
@@ -1101,7 +1096,6 @@ def scene_timelapse(t, u, end="07:41"):
 
 def morning_wall(img, warm=0.0):
     grad(img, 0, LH - 1, mix("#f2dcc0", "#ffe7c4", warm), "#d9b996")
-    d = ImageDraw.Draw(img)
     lay = Image.new("RGBA", (LW, LH), (0, 0, 0, 0))
     ld = ImageDraw.Draw(lay)
     for i in range(3):
