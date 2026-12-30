@@ -16,7 +16,7 @@ import sys
 
 import imageio_ffmpeg
 import numpy as np
-from PIL import Image, ImageDraw, ImageFont
+from PIL import Image, ImageChops, ImageDraw, ImageFont
 
 ROOT = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
 OUT = os.path.join(ROOT, "out")
@@ -55,6 +55,11 @@ def hexc(h):
 def mix(a, b, k):
     a, b = (hexc(a) if isinstance(a, str) else a), (hexc(b) if isinstance(b, str) else b)
     return tuple(int(round(a[i] + (b[i] - a[i]) * k)) for i in range(3))
+
+
+def shade(c, k):
+    """Sombra com deslocamento de matiz para o frio (azul-violeta), em vez de só escurecer com preto."""
+    return mix(c, "#1b1834", k)
 
 
 def grad(img, y0, y1, c0, c1, x0=0, x1=None):
@@ -132,10 +137,42 @@ class Pen:
         a = self.p(x, y)
         self.d.rectangle([a, (a[0] + r, a[1] + r)], fill=c)
 
+    def arc(self, x0, y0, x1, y1, start, end, c, w=1):
+        a, b = self.p(x0, y0), self.p(x1, y1)
+        self.d.arc([a, b], start, end, fill=c, width=max(1, int(round(w * self.s))))
+
+
+OUTLINE = (30, 20, 26)
+
+
+def outlined(img, fn, *args, color=OUTLINE, **kw):
+    """Desenha um personagem numa camada própria e aplica contorno de 1 pixel (estilo pixel art).
+
+    O contorno usa vizinhança em cruz (sem cantos), como no pixel art feito à mão.
+    """
+    lay = Image.new("RGBA", img.size, (0, 0, 0, 0))
+    fn(lay, *args, **kw)
+    a = np.asarray(lay.split()[3]) > 0
+    g = a.copy()
+    g[1:, :] |= a[:-1, :]
+    g[:-1, :] |= a[1:, :]
+    g[:, 1:] |= a[:, :-1]
+    g[:, :-1] |= a[:, 1:]
+    ring = Image.fromarray(((g & ~a) * 255).astype(np.uint8))
+    base = img.convert("RGBA")
+    base.paste(Image.new("RGBA", img.size, color + (255,)), (0, 0), ring)
+    base.alpha_composite(lay)
+    img.paste(base.convert("RGB"))
+    return img
+
 
 # ------------------------------------------------------------------ paleta
 SKIN = {"base": "#c48868", "shade": "#9a6450", "deep": "#6e4236", "hi": "#dba383"}
 MOM_SKIN = {"base": "#c98f6c", "shade": "#a16b53", "deep": "#734638", "hi": "#e0a985"}
+# Jarde: pele mais clara, tom mediterrâneo
+JARDE_SKIN = {"base": "#e9c3a3", "shade": "#c99c7e", "deep": "#9c6e58", "hi": "#f7dcc4"}
+# Einar: bebê, pele clara e rosada
+BABY_SKIN = {"base": "#efc7a8", "shade": "#d6a487", "deep": "#b07a62", "hi": "#fbe0cb"}
 HAIR = "#1b1411"
 HAIR_HI = "#3a2b23"
 BEARD = "#241915"
@@ -168,11 +205,14 @@ def lit(c, k, tint="#5fd0ff"):
 def draw_head(img, cx, cy, s, *, skin=SKIN, smile=0.0, blink=0.0, brow=0.0,
               look=(0, 0), glisten=0.0, tear=None, glasses="slim", shirt=NAVY,
               shirt_hi=NAVY_HI, collar=True, light=0.0, phone_hands=False,
-              laugh=0.0, body=True, tee=False, emblem=False, top="shirt"):
-    """Pablo (e, com glasses='big' e outra camisa, o Jarde).
+              laugh=0.0, body=True, tee=False, emblem=False, top="shirt", who="pablo"):
+    """Pablo, ou o Jarde com who='jarde' (pele clara, sem barba, bigode sutil).
 
     Coordenadas locais: cabeça ~94 de largura com s=1, centro no olho.
     """
+    jarde = who == "jarde"
+    if jarde and skin is SKIN:
+        skin = JARDE_SKIN
     pen = Pen(img, cx, cy, s)
     L = lambda c: lit(c, light)  # noqa: E731
     sk = {k: L(v) for k, v in skin.items()}
@@ -200,30 +240,30 @@ def draw_head(img, cx, cy, s, *, skin=SKIN, smile=0.0, blink=0.0, brow=0.0,
         pen.poly([(-150, 320), (-142, 230), (-104, 240), (-106, 320)], sk["base"])
         pen.poly([(150, 320), (142, 230), (104, 240), (106, 320)], sk["shade"])
         pen.poly([(-150, 320), (-144, 250), (-132, 252), (-136, 320)], sk["shade"])
-        sh = L(mix(shirt, "#000000", 0.16))
+        sh = L(shade(shirt, 0.16))
         pen.poly([(-106, 320), (-103, 244), (-144, 234), (-128, 150), (-78, 120), (-26, 108), (26, 108), (78, 120),
                   (128, 150), (144, 234), (103, 244), (106, 320)], L(shirt))
         # dobras e sombra das mangas
         pen.poly([(-128, 150), (-144, 234), (-130, 238), (-116, 176)], sh)
         pen.poly([(128, 150), (144, 234), (103, 244), (98, 200), (112, 168)], sh)
-        pen.line([(-144, 234), (-103, 244)], L(mix(shirt, "#000000", 0.28)), 2)
-        pen.line([(144, 234), (103, 244)], L(mix(shirt, "#000000", 0.32)), 2)
-        pen.line([(-103, 246), (-106, 320)], L(mix(shirt, "#000000", 0.22)), 2)
-        pen.line([(103, 246), (106, 320)], L(mix(shirt, "#000000", 0.3)), 2)
+        pen.line([(-144, 234), (-103, 244)], L(shade(shirt, 0.28)), 2)
+        pen.line([(144, 234), (103, 244)], L(shade(shirt, 0.32)), 2)
+        pen.line([(-103, 246), (-106, 320)], L(shade(shirt, 0.22)), 2)
+        pen.line([(103, 246), (106, 320)], L(shade(shirt, 0.3)), 2)
         pen.rect(-23, 55, 23, 118, sk["shade"])
         pen.poly([(-23, 80), (23, 80), (23, 95), (0, 104), (-23, 95)], sk["deep"])
     elif body:
         # camisa / ombros
         pen.poly([(-150, 320), (-128, 150), (-78, 120), (-26, 108), (26, 108), (78, 120), (128, 150), (150, 320)], L(shirt))
-        pen.poly([(-128, 150), (-78, 120), (-60, 125), (-108, 165), (-120, 320), (-150, 320)], L(mix(shirt, "#000000", 0.3)))
-        pen.poly([(90, 128), (128, 150), (150, 320), (122, 320)], L(mix(shirt, "#000000", 0.25)))
+        pen.poly([(-128, 150), (-78, 120), (-60, 125), (-108, 165), (-120, 320), (-150, 320)], L(shade(shirt, 0.3)))
+        pen.poly([(90, 128), (128, 150), (150, 320), (122, 320)], L(shade(shirt, 0.25)))
         # pescoço
         pen.rect(-23, 55, 23, 118, sk["shade"])
         pen.poly([(-23, 80), (23, 80), (23, 95), (0, 104), (-23, 95)], sk["deep"])
     if body and top == "tee":
         # gola careca canelada
-        pen.ell(-32, 98, 32, 132, L(mix(shirt, "#000000", 0.2)))
-        pen.ell(-29, 100, 29, 128, L(mix(shirt, "#000000", 0.08)))
+        pen.ell(-32, 98, 32, 132, L(shade(shirt, 0.2)))
+        pen.ell(-29, 100, 29, 128, L(shade(shirt, 0.08)))
         pen.ell(-25, 102, 25, 122, sk["shade"])
         pen.rect(-23, 55, 23, 110, sk["shade"])
         pen.poly([(-23, 80), (23, 80), (23, 95), (0, 104), (-23, 95)], sk["deep"])
@@ -247,39 +287,72 @@ def draw_head(img, cx, cy, s, *, skin=SKIN, smile=0.0, blink=0.0, brow=0.0,
             pen.poly([(-15, 108), (0, 140), (15, 108)], sk["shade"])
             pen.poly([(-30, 104), (-4, 142), (-38, 130), (-30, 104)], L(shirt_hi))
             pen.poly([(30, 104), (4, 142), (38, 130), (30, 104)], L(shirt_hi))
-            pen.line([(0, 150), (0, 320)], L(mix(shirt, "#000000", 0.35)), 2)
+            pen.line([(0, 150), (0, 320)], L(shade(shirt, 0.35)), 2)
             for by in (175, 225, 275):
-                pen.rect(-2, by, 2, by + 3, L(mix(shirt, "#000000", 0.5)))
+                pen.rect(-2, by, 2, by + 3, L(shade(shirt, 0.5)))
 
-    # orelhas
-    pen.ell(-56, -8, -40, 28, sk["shade"])
-    pen.ell(40, -8, 56, 28, sk["shade"])
-    pen.ell(-53, -2, -45, 20, sk["deep"])
-    pen.ell(45, -2, 53, 20, sk["deep"])
-    # cabeça: formato da primeira versão (sombra + base + luz)
-    pen.ell(-47, -76, 47, 62, sk["shade"])
-    pen.poly([(-44, 12), (-36, 56), (-17, 78), (0, 82), (17, 78), (36, 56), (44, 12)], sk["shade"])
-    pen.ell(-44, -74, 40, 58, sk["base"])
-    pen.poly([(-41, 12), (-33, 54), (-16, 75), (0, 79), (14, 75), (31, 54), (38, 12)], sk["base"])
-    pen.ell(-30, -62, 12, -30, sk["hi"])
-    pen.ell(-36, 10, -24, 20, mix(sk["base"], sk["hi"], 0.45))
-    pen.ell(16, 10, 26, 19, mix(sk["base"], sk["hi"], 0.45))
+    # orelhas (o rosto do Jarde é mais fino, então ficam mais para dentro)
+    eo = 3 if jarde else 0
+    pen.ell(-56 + eo, -8, -40 + eo, 28, sk["shade"])
+    pen.ell(40 - eo, -8, 56 - eo, 28, sk["shade"])
+    pen.ell(-53 + eo, -2, -45 + eo, 20, sk["deep"])
+    pen.ell(45 - eo, -2, 53 - eo, 20, sk["deep"])
+    if jarde:
+        # rosto mais fino e alongado, queixo marcado, sem barba
+        pen.ell(-44, -78, 44, 58, sk["shade"])
+        pen.poly([(-42, 10), (-36, 50), (-22, 72), (-8, 82), (8, 82), (22, 72), (36, 50), (42, 10)], sk["shade"])
+        pen.ell(-41, -76, 38, 55, sk["base"])
+        pen.poly([(-39, 10), (-33, 48), (-20, 69), (-7, 79), (7, 79), (19, 69), (31, 48), (36, 10)], sk["base"])
+        pen.ell(-24, -52, 4, -36, mix(sk["base"], sk["hi"], 0.6))
+        # maçãs do rosto e covinha do queixo
+        pen.ell(-34, 10, -22, 20, mix(sk["base"], "#e9908a", 0.22))
+        pen.ell(16, 10, 28, 20, mix(sk["base"], "#e9908a", 0.22))
+        pen.rect(-1, 75, 1, 77, mix(sk["base"], sk["shade"], 0.6))
+    else:
+        # cabeça: formato da primeira versão (sombra + base + luz)
+        pen.ell(-47, -76, 47, 62, sk["shade"])
+        pen.poly([(-44, 12), (-36, 56), (-17, 78), (0, 82), (17, 78), (36, 56), (44, 12)], sk["shade"])
+        pen.ell(-44, -74, 40, 58, sk["base"])
+        pen.poly([(-41, 12), (-33, 54), (-16, 75), (0, 79), (14, 75), (31, 54), (38, 12)], sk["base"])
+        pen.ell(-30, -62, 12, -30, sk["hi"])
+        pen.ell(-36, 10, -24, 20, mix(sk["base"], sk["hi"], 0.45))
+        pen.ell(16, 10, 26, 19, mix(sk["base"], sk["hi"], 0.45))
 
-    # barba da primeira versão
-    # barba do maxilar um pouco mais clara que o bigode
-    jaw_beard = mix(BEARD, sk["shade"], 0.25)
-    pen.poly([(-46, 4), (-42, 40), (-28, 66), (-13, 78), (0, 83), (13, 78), (28, 66), (42, 40), (46, 4),
-              (38, 18), (33, 36), (24, 48), (14, 47), (-14, 47), (-24, 48), (-33, 36), (-38, 18)], jaw_beard)
-    rnd = random.Random(3)
-    for _ in range(int(70 * s)):
-        x = rnd.uniform(-40, 40)
-        y = rnd.uniform(22, 76)
-        edge = 44 - max(0, y - 40) * 1.0
-        if abs(x) < edge - 3 and (abs(x) > 30 - (y - 22) * 0.2 or y > 50):
-            pen.dot(x, y, HAIR_HI)
-    # costeletas
-    pen.poly([(-48, -22), (-42, -22), (-40, 10), (-46, 10)], jaw_beard)
-    pen.poly([(48, -22), (42, -22), (40, 10), (46, 10)], jaw_beard)
+        # barba da primeira versão, recortada pelo contorno do rosto (não passa do maxilar)
+        # barba do maxilar um pouco mais clara que o bigode
+        jaw_beard = mix(BEARD, sk["shade"], 0.25)
+        face = Image.new("L", img.size, 0)
+        fp = Pen(face, cx, cy, s)
+        fp.ell(-47, -76, 47, 62, 255)
+        fp.poly([(-44, 12), (-36, 56), (-17, 78), (0, 82), (17, 78), (36, 56), (44, 12)], 255)
+        bl = Image.new("RGBA", img.size, (0, 0, 0, 0))
+        bp = Pen(bl, cx, cy, s)
+        # barba de 3 mm: sombra rente, a pele aparece por baixo (pontilhado tipo pixel art)
+        stub = mix(sk["shade"], BEARD, 0.52)
+        stub_dk = mix(sk["shade"], BEARD, 0.72)
+        stub_lt = mix(sk["shade"], BEARD, 0.32)
+        bp.poly([(-48, 4), (-44, 40), (-30, 68), (-14, 80), (0, 86), (14, 80), (30, 68), (44, 40), (48, 4),
+                 (38, 18), (33, 36), (24, 48), (14, 47), (-14, 47), (-24, 48), (-33, 36), (-38, 18)], stub)
+        # costeletas curtas, no mesmo tom
+        bp.poly([(-48, -20), (-43, -20), (-40, 10), (-46, 10)], stub)
+        bp.poly([(48, -20), (43, -20), (40, 10), (46, 10)], stub)
+        # topo da barba nas bochechas mais claro (transição suave para a pele)
+        for sx in (-1, 1):
+            bp.poly([(sx * 48, 4), (sx * 38, 18), (sx * 42, 22), (sx * 47, 12)], stub_lt)
+        # volume: o queixo e a linha do maxilar ficam um tom mais escuros (sombra natural)
+        bp.poly([(-40, 46), (-28, 66), (-13, 77), (0, 82), (13, 77), (28, 66), (40, 46), (44, 40), (30, 68),
+                 (14, 80), (0, 86), (-14, 80), (-30, 68), (-44, 40)], stub_dk)
+        bp.poly([(-12, 60), (12, 60), (8, 70), (-8, 70)], mix(stub, stub_dk, 0.5))
+        # o pontilhado só vale dentro da área da barba
+        area = Image.new("L", img.size, 0)
+        ap = Pen(area, cx, cy, s)
+        ap.poly([(-48, 4), (-44, 40), (-30, 68), (-14, 80), (0, 86), (14, 80), (30, 68), (44, 40), (48, 4),
+                 (38, 18), (33, 36), (24, 48), (14, 47), (-14, 47), (-24, 48), (-33, 36), (-38, 18)], 255)
+        ap.poly([(-48, -20), (-43, -20), (-40, 10), (-46, 10)], 255)
+        ap.poly([(48, -20), (43, -20), (40, 10), (46, 10)], 255)
+        face = ImageChops.multiply(face, area)
+        img.paste(bl, (0, 0), ImageChops.multiply(bl.split()[3], face))
+        pen = Pen(img, cx, cy, s)
 
     # boca
     mouth_y = 45
@@ -296,12 +369,18 @@ def draw_head(img, cx, cy, s, *, skin=SKIN, smile=0.0, blink=0.0, brow=0.0,
         else:
             pen.line([(-12, cy_ - lift), (-6, cy_ + 1 - lift * 0.4), (0, cy_ + 1.5), (6, cy_ + 1 - lift * 0.4), (12, cy_ - lift)], "#6a2e2a", 2)
         pen.rect(-5, cy_ + 3.5, 5, cy_ + 5, mix(sk["base"], "#b0605a", 0.5))
-    # bigode
-    # bigode
-    pen.poly([(-19, 37), (-10, 33), (0, 34), (10, 33), (19, 37), (13, 39), (0, 37), (-13, 39)], BEARD)
-
-    # sinal sutil na bochecha esquerda dele
-    pen.rect(27, 19, 29.2, 21.2, mix(sk["shade"], "#3a2219", 0.55))
+    if jarde:
+        # bigode bem sutil, fino e claro
+        pen.poly([(-15, 37.5), (-8, 34.5), (0, 35.5), (8, 34.5), (15, 37.5), (8, 37.5), (0, 37), (-8, 37.5)],
+                 mix(HAIR, sk["shade"], 0.38))
+    else:
+        # bigode de 6 mm: mais cheio e escuro que a barba, mas ainda curto
+        mus = mix(BEARD, sk["shade"], 0.18)
+        pen.poly([(-18, 37.5), (-10, 33.5), (0, 34.5), (10, 33.5), (18, 37.5), (12, 39), (0, 37.5), (-12, 39)], mus)
+        pen.line([(-16, 36), (-9, 34), (-2, 35)], mix(mus, sk["shade"], 0.35), 1)
+        pen.line([(2, 35), (9, 34), (16, 36)], mix(mus, sk["shade"], 0.35), 1)
+        # sinal sutil na bochecha esquerda dele
+        pen.rect(27, 19, 29.2, 21.2, mix(sk["shade"], "#3a2219", 0.55))
     # nariz
     pen.line([(-2, -2), (-4, 22)], sk["shade"], 2)
     pen.poly([(-10, 24), (-4, 20), (4, 20), (10, 24), (8, 29), (-8, 29)], sk["shade"])
@@ -348,7 +427,10 @@ def draw_head(img, cx, cy, s, *, skin=SKIN, smile=0.0, blink=0.0, brow=0.0,
         for x0, x1 in ((-40, -4), (4, 40)):
             lay = Image.new("RGBA", img.size, (0, 0, 0, 0))
             Pen(lay, cx, cy, s).poly([(x0, -15), (x1, -15), (x1, 12), (x1 - 4, 21), (x0 + 4, 21), (x0, 12)], (150, 170, 190, 70))
-            img.paste(Image.alpha_composite(img.convert("RGBA"), lay).convert("RGB"))
+            if img.mode == "RGBA":
+                img.alpha_composite(lay)
+            else:
+                img.paste(Image.alpha_composite(img.convert("RGBA"), lay).convert("RGB"))
         pen = Pen(img, cx, cy, s)
         for x0, x1 in ((-40, -4), (4, 40)):
             pen.line([(x0, -15), (x1, -15), (x1, 12), (x1 - 4, 21), (x0 + 4, 21), (x0, 12), (x0, -15)], fc, 3)
@@ -359,12 +441,33 @@ def draw_head(img, cx, cy, s, *, skin=SKIN, smile=0.0, blink=0.0, brow=0.0,
         pen.rect(10, -11, 17, -9, "#e6eef8")
 
     # cabelo
-    pen.poly([(-50, -14), (-52, -46), (-44, -74), (-26, -88), (0, -93), (26, -89), (44, -76), (52, -46), (50, -14),
-              (44, -26), (40, -46), (26, -55), (14, -57), (0, -55), (-14, -57), (-28, -54), (-40, -44), (-44, -22)], HAIR)
-    for i, (a, b) in enumerate([(-34, -80), (-14, -88), (8, -88), (28, -80)]):
-        pen.line([(a, b + 6), (a + 8, b), (a + 18, b + 2)], HAIR_HI, 2)
-    pen.line([(-40, -60), (-30, -68), (-18, -70)], HAIR_HI, 2)
-    pen.line([(20, -70), (32, -66), (40, -58)], HAIR_HI, 2)
+    if jarde:
+        # escuro, volumoso e ondulado, penteado para trás com risca do lado
+        jh, jhi = "#120d0b", "#3b2a22"
+        pen.poly([(-45, -16), (-49, -46), (-46, -70), (-36, -88), (-18, -100), (4, -104), (24, -99), (40, -86),
+                  (48, -64), (48, -40), (44, -16), (40, -34), (35, -48), (22, -54), (8, -56), (-6, -54),
+                  (-20, -50), (-32, -44), (-40, -30)], jh)
+        # mecha ondulada caindo sobre a testa
+        pen.poly([(-38, -40), (-32, -56), (-14, -66), (8, -66), (26, -58), (36, -46), (22, -52), (4, -56),
+                  (-12, -52), (-26, -44)], jh)
+        # ondas (brilho)
+        for a, b in [(-34, -78), (-16, -90), (4, -94), (22, -86)]:
+            pen.line([(a, b + 7), (a + 9, b), (a + 19, b + 4)], jhi, 2)
+        pen.line([(-30, -52), (-14, -61), (6, -61), (24, -54)], jhi, 2)
+        # risca do lado
+        pen.line([(-22, -60), (-28, -92)], mix(jh, sk["shade"], 0.3), 1)
+        # sobrancelhas grossas acima da armação
+        for sx in (-1, 1):
+            ex = 20 * sx
+            pen.poly([(ex - 13 * sx, -18), (ex - 2 * sx, -24), (ex + 12 * sx, -21), (ex + 12 * sx, -17),
+                      (ex - 2 * sx, -19.5), (ex - 13 * sx, -15)], jh)
+    else:
+        pen.poly([(-50, -14), (-52, -46), (-44, -74), (-26, -88), (0, -93), (26, -89), (44, -76), (52, -46), (50, -14),
+                  (44, -26), (40, -46), (26, -55), (14, -57), (0, -55), (-14, -57), (-28, -54), (-40, -44), (-44, -22)], HAIR)
+        for i, (a, b) in enumerate([(-34, -80), (-14, -88), (8, -88), (28, -80)]):
+            pen.line([(a, b + 6), (a + 8, b), (a + 18, b + 2)], HAIR_HI, 2)
+        pen.line([(-40, -60), (-30, -68), (-18, -70)], HAIR_HI, 2)
+        pen.line([(20, -70), (32, -66), (40, -58)], HAIR_HI, 2)
 
     # lágrima
     if tear is not None:
@@ -386,8 +489,8 @@ def draw_head(img, cx, cy, s, *, skin=SKIN, smile=0.0, blink=0.0, brow=0.0,
 def draw_phone_hands(img, cx, cy, s, sk, shirt, glow="#8fd8ff", bare=False):
     pen = Pen(img, cx, cy, s)
     # antebraços
-    pen.poly([(-150, 320), (-128, 260), (-50, 205), (-30, 225), (-100, 320)], sk["base"] if bare else mix(shirt, "#000000", 0.15))
-    pen.poly([(150, 320), (128, 260), (50, 205), (30, 225), (100, 320)], sk["shade"] if bare else mix(shirt, "#000000", 0.2))
+    pen.poly([(-150, 320), (-128, 260), (-50, 205), (-30, 225), (-100, 320)], sk["base"] if bare else shade(shirt, 0.15))
+    pen.poly([(150, 320), (128, 260), (50, 205), (30, 225), (100, 320)], sk["shade"] if bare else shade(shirt, 0.2))
     if bare:
         pen.poly([(-150, 320), (-138, 280), (-112, 300), (-118, 320)], BLK)
         pen.poly([(150, 320), (138, 280), (112, 300), (118, 320)], BLK)
@@ -410,10 +513,20 @@ def draw_mom(img, cx, cy, s, *, smile=0.6, blink=0.0, look=(0, 0), phone_up=1.0,
     hair, hair_hi = "#16100e", "#33241e"
     # cabelo de trás (longo)
     pen.poly([(-60, -70), (-40, -94), (0, -100), (40, -94), (60, -70), (66, 40), (78, 190), (40, 200), (-40, 200), (-78, 190), (-66, 40)], hair)
-    # blusa preta + ombros
-    pen.poly([(-145, 320), (-122, 158), (-70, 128), (-25, 116), (25, 116), (70, 128), (122, 158), (145, 320)], "#17171c")
-    pen.poly([(-70, 128), (-122, 158), (-128, 200), (-95, 150)], sk["shade"])
-    pen.poly([(70, 128), (122, 158), (128, 200), (95, 150)], sk["shade"])
+    # ombros e braços (pele), por baixo da blusa
+    pen.poly([(-134, 320), (-128, 200), (-118, 164), (-96, 140), (-60, 124), (60, 124), (96, 140), (118, 164),
+              (128, 200), (134, 320)], sk["base"])
+    pen.poly([(-134, 320), (-128, 200), (-118, 164), (-110, 160), (-118, 208), (-122, 320)], sk["shade"])
+    pen.poly([(134, 320), (128, 200), (118, 164), (110, 160), (118, 208), (122, 320)], sk["shade"])
+    # blusa preta sem manga, com cava: os ombros ficam por fora, sem vazar
+    blk, blk_hi = "#17171c", "#2b2b34"
+    pen.poly([(-108, 320), (-104, 232), (-96, 186), (-82, 152), (-60, 128), (-25, 116), (25, 116), (60, 128),
+              (82, 152), (96, 186), (104, 232), (108, 320)], blk)
+    pen.line([(-60, 128), (-82, 152), (-96, 186), (-104, 232), (-108, 320)], blk_hi, 2)
+    pen.line([(60, 128), (82, 152), (96, 186), (104, 232), (108, 320)], blk_hi, 2)
+    # vão entre o braço e o corpo
+    pen.line([(-106, 236), (-110, 320)], sk["deep"], 2)
+    pen.line([(106, 236), (110, 320)], sk["deep"], 2)
     # pescoço e decote em trama
     pen.rect(-20, 52, 20, 120, sk["shade"])
     pen.poly([(-38, 118), (38, 118), (0, 190)], sk["base"])
@@ -673,6 +786,9 @@ def window_closeup(t):
     d = ImageDraw.Draw(img)
     d.rectangle([128, my1 + 4, 142, my1 + 18], fill="#06070d")
     d.rectangle([40, 300, 230, 310], fill="#2a1d18")
+    # livros ao lado da tela e luvas de boxe na parede do escritório
+    book_stack(d, 34, 300, 24)
+    boxing_gloves(d, 220, 104, 1.1)
     # silhueta de costas (cabelo, orelhas, hastes dos óculos, ombros)
     bob = int(round(math.sin(t * 1.3) * 0.8))
     cx, cy = 135, 300 + bob
@@ -691,6 +807,50 @@ def window_closeup(t):
     d.rectangle([x0 - 8, y0 - 8, x1 + 8, y0], fill="#3a4180")
     d.rectangle([133, y0, 137, y1], fill="#3a4180")
     return img
+
+
+def boxing_gloves(d, x, y, u=1.0):
+    """Par de luvas de boxe pretas, penduradas pelo cadarço num prego, com símbolo vermelho e cinza.
+
+    (x, y) é o prego; u é a escala em pixels da tela baixa.
+    """
+    blk, blk_hi, blk_dk = "#15151a", "#3a3c48", "#0a0a0d"
+    red, grey = "#cf2430", "#a3a9b3"
+    P = lambda px, py: (x + px * u, y + py * u)  # noqa: E731
+    d.rectangle([*P(-1, -1), *P(1, 1)], fill="#9aa0aa")
+    for side in (-1, 1):
+        gx = -12 if side < 0 else 2  # canto esquerdo de cada luva
+        gy = 8 if side < 0 else 11
+        # cadarço até o prego
+        d.line([P(0, 0), P(gx + 5, gy + 22)], fill="#d6d6de", width=max(1, int(u)))
+        # punho (cuff) com faixa cinza
+        d.rounded_rectangle([*P(gx + 1, gy + 18), *P(gx + 11, gy + 27)], radius=int(2 * u), fill=blk)
+        d.rectangle([*P(gx + 1, gy + 20), *P(gx + 11, gy + 21)], fill=grey)
+        # mão (parte acolchoada) e polegar
+        d.rounded_rectangle([*P(gx, gy), *P(gx + 12, gy + 19)], radius=int(5 * u), fill=blk)
+        tx = gx + 10 if side < 0 else gx - 3
+        d.ellipse([*P(tx, gy + 7), *P(tx + 5, gy + 15)], fill=blk)
+        # brilho da tela na borda de cima e sombra embaixo
+        d.arc([*P(gx + 1, gy + 1), *P(gx + 11, gy + 10)], 190, 320, fill=blk_hi, width=max(1, int(u)))
+        d.line([P(gx + 2, gy + 17), P(gx + 10, gy + 17)], fill=blk_dk)
+        # símbolo vermelho e cinza no dorso
+        d.rectangle([*P(gx + 3, gy + 6), *P(gx + 9, gy + 11)], fill=red)
+        d.rectangle([*P(gx + 5, gy + 7), *P(gx + 7, gy + 10)], fill=grey)
+        d.rectangle([*P(gx + 3, gy + 12), *P(gx + 9, gy + 12)], fill=grey)
+
+
+def book_stack(d, x, bottom, w=26, books=None):
+    """Pilha de livros deitados ao lado da tela."""
+    books = books or [("#7a3b2e", 6), ("#2f4a6e", 5), ("#c9a24a", 4), ("#3e6b48", 6), ("#5a2f52", 5)]
+    y = bottom
+    for i, (c, h) in enumerate(books):
+        off = (-2, 1, -1, 2, 0)[i % 5]
+        x0, x1 = x + off, x + w + off - (i % 2) * 2
+        d.rectangle([x0, y - h, x1, y - 1], fill=c)
+        d.rectangle([x0, y - h, x1, y - h], fill=mix(c, "#ffffff", 0.25))
+        d.rectangle([x1 - 3, y - h + 1, x1 - 1, y - 2], fill="#ece6d6")
+        d.line([(x0 + 3, y - h // 2 - 1), (x0 + 9, y - h // 2 - 1)], fill=mix(c, "#ffffff", 0.45))
+        y -= h
 
 
 def room_back(t, typing=True):
@@ -756,6 +916,9 @@ def room_back(t, typing=True):
     d.rectangle([mx1 - 22, my1 - 4, mx1 - 4, my1 - 3], fill="#8a93b8")
     d.rectangle([128, my1 + 4, 142, my1 + 20], fill="#0b0c14")
     d.rectangle([110, my1 + 18, 160, my1 + 22], fill="#0b0c14")
+    # luvas de boxe penduradas na parede e livros empilhados ao lado da tela
+    boxing_gloves(d, 247, 116, 1.0)
+    book_stack(d, 8, 312, 28)
     # mesa de madeira
     d.rectangle([0, 312, LW, 336], fill="#4a2f20")
     d.rectangle([0, 312, LW, 315], fill="#6a4630")
@@ -863,7 +1026,7 @@ def scene_face(t, u):
     smile = ease_io(P(u, 1.9, 3.3))
     blink = 1.0 if (1.75 < u < 1.88) or (7.6 < u < 7.72) else 0.0
     look = (2, 2) if u < 0.7 else (0, 0)
-    draw_head(img, 135, 200 - push, 1.18 + push * 0.004, smile=smile, blink=blink, brow=brow, look=look, light=light, top="tank",
+    outlined(img, draw_head, 135, 200 - push, 1.18 + push * 0.004, smile=smile, blink=blink, brow=brow, look=look, light=light, top="tank",
               glisten=ease(P(u, 2.6, 3.6)))
     # reflexo de código no rosto
     lay = Image.new("RGBA", (LW, LH), (0, 0, 0, 0))
@@ -1003,7 +1166,7 @@ def scene_phone(t, u, clock="07:41", note="Ele nasceu!"):
         if k > 0.6:
             dd = ImageDraw.Draw(img)
             dd.ellipse([x0 + 16, ny + 8, x0 + 34, ny + 26], fill="#2c3a6c")
-            dd.ellipse([x0 + 21, ny + 11, x0 + 29, ny + 19], fill=SKIN["base"])
+            dd.ellipse([x0 + 21, ny + 11, x0 + 29, ny + 19], fill=JARDE_SKIN["base"])
             dd.rectangle([x0 + 21, ny + 11, x0 + 29, ny + 13], fill=HAIR)
             texts.append(("textl", "Jarde", (x0 + 40) * S, (ny + 6) * S, 34, "#16171a"))
             texts.append(("textr", "agora", (x1 - 16) * S, (ny + 8) * S, 24, "#7a7f8c"))
@@ -1032,7 +1195,7 @@ def bubble(img, texts, x, y, w_full, lines, f_size, *, color="#f5f6fa", text_c="
     d.rectangle([x + 1, y + 1, x + bw - 2, y + bh - 2], fill=c)
     # sombra pixel
     if not border:
-        d.rectangle([x + 3, y + bh, x + bw - 1, y + bh + 1], fill=mix(c, "#000000", 0.45))
+        d.rectangle([x + 3, y + bh, x + bw - 1, y + bh + 1], fill=shade(c, 0.45))
     tx = tail_x if tail_x is not None else x + bw - 18
     if tail == "down":
         for i in range(6):
@@ -1064,7 +1227,7 @@ def send_scene(t, u, msg, to, f_size, type_dur, hold=2.5, yellow=False):
     d.rectangle([205, 60, 207, 200], fill="#ffffff")
     smile = 0.55 + 0.35 * ease(P(u, 0.6, 1.6))
     blink = 1.0 if 2.3 < u < 2.42 else 0.0
-    draw_head(img, 135, 330, 0.62, smile=smile, blink=blink, look=(0, 3), light=0.0, phone_hands=True, top="polo")
+    outlined(img, draw_head, 135, 330, 0.62, smile=smile, blink=blink, look=(0, 3), light=0.0, phone_hands=True, top="polo")
     texts = []
     f = font(f_size, "Medium")
     maxw = 860
@@ -1133,16 +1296,20 @@ def recv_scene(t, u, who, msg, f_size):
     laugh = 0.0
     if who == "mae":
         smile = 0.5 + 0.5 * ease(P(u, 1.6, 2.4))
-        draw_mom(img, 128, 300, 0.62, smile=smile, blink=1.0 if 3.2 < u < 3.32 else 0.0,
+        outlined(img, draw_mom, 128, 300, 0.62, smile=smile, blink=1.0 if 3.2 < u < 3.32 else 0.0,
                  look=(3, 0) if look_down else (0, 0), phone_up=pick)
     else:
         laugh = ease(P(u, 1.9, 2.3)) * (0.6 + 0.4 * math.sin(u * 18)) if u > 1.9 else 0.0
         shake = int(round(math.sin(u * 30) * 1.0)) if u > 2.0 else 0
-        draw_head(img, 135 + shake, 330, 0.62, smile=0.7, blink=1.0 if laugh > 0.3 else 0.0, look=(3, 3),
-                  glasses="big", shirt="#5a7fae", shirt_hi="#7a9fd0", laugh=laugh)
-        pen = Pen(img, 135, 330, 0.62)
-        pen.poly([(60, 150 + (1 - ease(pick)) * 160), (100, 150 + (1 - ease(pick)) * 160), (102, 228 + (1 - ease(pick)) * 160), (60, 228 + (1 - ease(pick)) * 160)], "#101117")
-        pen.ell(50, 200 + (1 - ease(pick)) * 160, 82, 245 + (1 - ease(pick)) * 160, SKIN["base"])
+        def jarde(lay):
+            draw_head(lay, 135 + shake, 330, 0.62, smile=0.7, blink=1.0 if laugh > 0.3 else 0.0, look=(3, 3),
+                      glasses="big", laugh=laugh, who="jarde", top="polo")
+            pen = Pen(lay, 135, 330, 0.62)
+            dy = (1 - ease(pick)) * 160
+            pen.poly([(60, 150 + dy), (100, 150 + dy), (102, 228 + dy), (60, 228 + dy)], "#24262e")
+            pen.poly([(64, 156 + dy), (96, 156 + dy), (98, 222 + dy), (64, 222 + dy)], "#101117")
+            pen.ell(50, 200 + dy, 82, 245 + dy, JARDE_SKIN["base"])
+        outlined(img, jarde)
     texts = []
     if buzz:
         for sx in (-1, 1):
@@ -1207,10 +1374,10 @@ def balloon(img, x, y, c, hi, u, ph):
     sway = math.sin(u * 1.3 + ph) * 3
     bx, by = x + sway, y + math.sin(u * 1.7 + ph) * 2
     d.line([(bx, by + 19), (bx - sway * 0.5, by + 40), (x - 2, by + 70), (x + 1, by + 110)], fill="#cfc7b4", width=1)
-    d.ellipse([bx - 13, by - 17, bx + 13, by + 17], fill=mix(c, "#000000", 0.12))
+    d.ellipse([bx - 13, by - 17, bx + 13, by + 17], fill=shade(c, 0.12))
     d.ellipse([bx - 13, by - 17, bx + 11, by + 15], fill=c)
     d.ellipse([bx - 8, by - 12, bx - 3, by - 4], fill=hi)
-    d.polygon([(bx - 3, by + 20), (bx + 3, by + 20), (bx, by + 16)], fill=mix(c, "#000000", 0.2))
+    d.polygon([(bx - 3, by + 20), (bx + 3, by + 20), (bx, by + 16)], fill=shade(c, 0.2))
 
 
 def sunflower(d, x, y, r):
@@ -1261,9 +1428,9 @@ def mom_birthday(bg, u, blink):
                             (44, 178, "#ffd84d", "#fff2b0", 2.1), (240, 120, "#ffd84d", "#fff2b0", 0.7),
                             (208, 82, "#fbf8ef", "#ffffff", 1.8), (226, 178, "#fbf8ef", "#ffffff", 2.6)):
         balloon(img, x, y, c, hi, u, ph)
-    draw_mom(img, 135, 150, 0.62, smile=1.0, blink=blink, look=(0, 0), phone_up=0)
+    outlined(img, draw_mom, 135, 150, 0.62, smile=1.0, blink=blink, look=(0, 0), phone_up=0)
     yb = 150 + int(318 * 0.62)
-    x0, x1 = 135 - int(146 * 0.62), 135 + int(146 * 0.62)
+    x0, x1 = 135 - int(140 * 0.62), 135 + int(140 * 0.62)
     row = img.crop((x0, yb - 1, x1, yb))
     for y in range(yb, LH):
         img.paste(row, (x0, y))
@@ -1275,6 +1442,116 @@ def mom_birthday(bg, u, blink):
         d.ellipse([hx - 8, 312, hx + 8, 322], fill=MOM_SKIN["shade"])
         d.rectangle([hx - 7, 300, hx + 7, 305] if hx < 135 else [hx - 7, 300, hx + 7, 305], fill=MOM_SKIN["base"])
     return img
+
+
+FOR_BLUE, FOR_RED, FOR_WHITE = "#1c3f94", "#d3232b", "#f6f6f2"
+
+
+def fortaleza_crest(pen, x, y):
+    """Escudo do Fortaleza em pixel art (simplificado): estrela, tricolor e listras."""
+    rows = ["...YY...",
+            ".WWWWWW.",
+            "WBBBBBBW",
+            "WBWBWBBW",
+            "WRRRRRRW",
+            "WWWWWWWW",
+            "WBBBBBBW",
+            ".WRRRRW.",
+            "..WRRW..",
+            "...WW..."]
+    cmap = {"Y": "#f2c230", "W": FOR_WHITE, "B": FOR_BLUE, "R": FOR_RED}
+    u = 1.6
+    for ry, row in enumerate(rows):
+        for rx, ch in enumerate(row):
+            if ch in cmap:
+                pen.rect(x + rx * u, y + ry * u, x + rx * u + u - 0.2, y + ry * u + u - 0.2, cmap[ch])
+
+
+def draw_einar(img, cx, cy, u, s=1.0):
+    """Einar recém-nascido deitado, visto de cima: camisa do Fortaleza, short e sapatinho brancos.
+
+    Coordenadas locais: origem no meio do peito.
+    """
+    pen = Pen(img, cx, cy, s)
+    sk = BABY_SKIN
+    br = math.sin(u * 2.4) * 0.8
+    kick = math.sin(u * 3.1)
+    wave = math.sin(u * 2.2 + 1)
+    # pernas gordinhas e sapatinhos brancos (chutando de leve)
+    for sx, k in ((-1, kick), (1, -kick)):
+        lx, ly = sx * 15, 72 + k * 2
+        pen.rrect(lx - 9, 50, lx + 9, ly + 4, 7, sk["base"] if sx < 0 else sk["shade"])
+        pen.rect(lx - 9, ly - 4, lx + 9, ly - 3, sk["shade"])
+        pen.ell(lx - 11, ly - 2, lx + 11, ly + 16, "#dcdcd6")
+        pen.ell(lx - 10, ly - 3, lx + 10, ly + 13, "#ffffff")
+        pen.line([(lx - 5, ly + 1), (lx + 5, ly + 1)], "#d4d4ce", 1)
+        pen.dot(lx - 5, ly + 3, "#ffffff")
+    # short branco
+    pen.rrect(-31, 26 + br, 31, 58, 8, "#f4f4f0")
+    pen.rect(-31, 26 + br, 31, 30 + br, "#e2e2dc")
+    pen.line([(0, 42), (0, 58)], "#d8d8d2", 1)
+    pen.line([(-31, 56), (-2, 58)], "#e2e2dc", 1)
+    pen.line([(2, 58), (31, 56)], "#e2e2dc", 1)
+    # bracinhos para os lados, mãozinhas fechadas
+    for sx, k in ((-1, wave), (1, -wave)):
+        x0, x1 = sorted((sx * 34, sx * 54))
+        pen.rrect(x0, -30 + k * 2, x1, -16 + k * 2, 6, sk["base"] if sx < 0 else sk["shade"])
+        pen.ell(sx * 54 - 7, -32 + k * 3, sx * 54 + 7, -18 + k * 3, sk["base"])
+        pen.dot(sx * 54 - sx * 2, -27 + k * 3, sk["shade"])
+    # camisa do Fortaleza: listras horizontais tricolor
+    top, bot = -40 + br * 0.5, 30 + br
+    for i in range(12):
+        y0 = top + i * 6
+        if y0 > bot:
+            break
+        pen.rect(-36, y0, 36, min(bot, y0 + 5), (FOR_BLUE, FOR_RED, FOR_WHITE)[i % 3])
+    # mangas curtas azuis com punho vermelho
+    for sx in (-1, 1):
+        x0, x1 = sorted((sx * 28, sx * 42))
+        pen.rrect(x0, top + 1, x1, top + 20, 5, FOR_BLUE)
+        pen.rect(x0, top + 16, x1, top + 19, FOR_RED)
+    # gola careca branca
+    pen.ell(-14, top - 5, 14, top + 8, FOR_WHITE)
+    pen.ell(-10, top - 5, 10, top + 4, sk["shade"])
+    # escudo do Fortaleza no peito esquerdo dele
+    fortaleza_crest(pen, 9, top + 11)
+    # cabeça grande de recém-nascido
+    hy = -76
+    pen.ell(-41, hy - 7, -30, hy + 12, sk["shade"])
+    pen.ell(30, hy - 7, 41, hy + 12, sk["shade"])
+    pen.ell(-36, hy - 37, 36, hy + 34, sk["shade"])
+    pen.ell(-35, hy - 37, 33, hy + 32, sk["base"])
+    pen.ell(-22, hy - 29, 2, hy - 11, sk["hi"])
+    # cabelinho (topete de recém-nascido)
+    for a in range(-10, 12, 4):
+        pen.arc(a - 4, hy - 43, a + 6, hy - 31, 180, 330, "#4a3226", 1.5)
+    # olhinhos fechados, dormindo feliz, bochechas rosadas
+    for sx in (-1, 1):
+        ex = sx * 13
+        pen.arc(ex - 6, hy - 2, ex + 6, hy + 6, 200, 340, "#4a2e24", 1.5)
+        pen.ell(ex - 7 + sx * 2, hy + 8, ex + 5 + sx * 2, hy + 16, mix(sk["base"], "#ef8f8a", 0.45))
+    pen.rect(-2, hy + 8, 1, hy + 10, sk["shade"])
+    pen.arc(-6, hy + 12, 6, hy + 20, 20, 160, "#b85a58", 1.5)
+
+
+def scene_einar(t, u):
+    img = Image.new("RGB", (LW, LH))
+    img = morning_wall(img, 0.5)
+    d = ImageDraw.Draw(img)
+    # mantinha macia com estrelinhas
+    d.rounded_rectangle([18, 120, 252, 470], radius=26, fill="#dfe9f6")
+    d.rounded_rectangle([24, 126, 246, 464], radius=22, outline="#ffffff", width=2)
+    r = random.Random(12)
+    for _ in range(26):
+        x, y = r.randint(34, 236), r.randint(136, 454)
+        d.rectangle([x, y, x + 1, y + 1], fill=r.choice(["#ffffff", "#ffd84d", "#9cc0ee"]))
+    # coraçõezinhos subindo
+    for i in range(6):
+        y = 420 - ((u * 14 + i * 70) % 320)
+        heart(img, 40 + (i * 37) % 190, int(y), 1, ["#ff7a95", "#ffffff", "#7fb4ff"][i % 3])
+    push = ease_io(P(u, 0, 5.5))
+    outlined(img, draw_einar, 135, int(304 - push * 4), u, s=1.48 + push * 0.04)
+    return img, []
 
 
 # --------------------------------------------------------------- roteiro
@@ -1303,6 +1580,8 @@ def scene_fn(key, p):
         return lambda t, u: recv_scene(t, u, "mae", timeline.MSG_MAE, 50)
     if key == "jarde":
         return lambda t, u: recv_scene(t, u, "jarde", timeline.MSG_JARDE, 46)
+    if key == "einar":
+        return scene_einar
     if key == "final":
         return scene_final
     raise KeyError(key)
