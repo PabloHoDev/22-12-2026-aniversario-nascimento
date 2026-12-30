@@ -49,8 +49,11 @@ def low_art(version):
     if version == "ambos":
         balloon(img, 226, 176, "#7fb4ff", "#cfe3ff", (232, 330))
     # Pablo (camiseta do aniversário) e a mãe, na altura certa um do outro
-    V.draw_head(img, 178, 226, 0.52, smile=0.95, shirt="#f4f4f2", shirt_hi="#ffffff", collar=False, tee=True, emblem=True)
-    V.draw_mom(img, 84, 300, 0.5, smile=1.0, phone_up=0)
+    V.outlined(img, V.draw_head, 178, 226, 0.52, smile=0.95, shirt="#f4f4f2", shirt_hi="#ffffff", collar=False, tee=True, emblem=True)
+    V.outlined(img, V.draw_mom, 84, 300, 0.5, smile=1.0, phone_up=0)
+    if version == "ambos":
+        # o José na cadeirinha, na frente e entre os dois
+        V.outlined(img, V.draw_jose, 129, 318, 0.0, s=0.44)
     # corações e brilhos
     for _ in range(14):
         x, y = r.randint(0, V.LW - 12), r.randint(120, 400)

@@ -40,7 +40,7 @@ Bem-vindo ao mundo, José.
 ## Como o vídeo foi feito
 
 Um Reel vertical (1080×1920, 30 fps) em pixel art, com tudo desenhado em código, em duas versões com o mesmo
-começo: uma só para a minha mãe (1:09) e outra para ela e para o José (1:33).
+começo: uma só para a minha mãe (1:09) e outra para ela e para o José (1:40).
 
 - **Python, Pillow e NumPy**: a arte é desenhada numa tela de 270×480 e ampliada 4× sem suavização, para o pixel
   ficar nítido. Os textos usam a fonte [Nunito](https://fonts.google.com/specimen/Nunito) (OFL), em `assets/fonts/`.
