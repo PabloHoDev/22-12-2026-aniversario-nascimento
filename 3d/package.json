@@ -1,14 +1,13 @@
 {
-  "name": "3d",
+  "name": "homenagem-22-12-3d",
   "version": "1.0.0",
-  "description": "",
-  "main": "index.js",
+  "private": true,
+  "description": "Versão 3D experimental (three.js) do vídeo 22/12, renderizada quadro a quadro com Playwright.",
   "scripts": {
-    "test": "echo \"Error: no test specified\" && exit 1"
+    "test-frames": "node render.js test 10 26 47.5",
+    "render": "node render.js render"
   },
-  "keywords": [],
-  "author": "",
-  "license": "ISC",
+  "license": "MIT",
   "type": "commonjs",
   "dependencies": {
     "@fontsource/nunito": "^5.3.1",
