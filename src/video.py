@@ -171,8 +171,8 @@ SKIN = {"base": "#c48868", "shade": "#9a6450", "deep": "#6e4236", "hi": "#dba383
 MOM_SKIN = {"base": "#c98f6c", "shade": "#a16b53", "deep": "#734638", "hi": "#e0a985"}
 # Jarde: pele mais clara, tom mediterrâneo
 JARDE_SKIN = {"base": "#e9c3a3", "shade": "#c99c7e", "deep": "#9c6e58", "hi": "#f7dcc4"}
-# Einar: bebê, pele clara e rosada
-BABY_SKIN = {"base": "#efc7a8", "shade": "#d6a487", "deep": "#b07a62", "hi": "#fbe0cb"}
+# José: recém-nascido, branquinho
+JOSE_SKIN = {"base": "#f7dccb", "shade": "#e6bea8", "deep": "#c99883", "hi": "#fff1e8"}
 HAIR = "#1b1411"
 HAIR_HI = "#3a2b23"
 BEARD = "#241915"
@@ -1467,90 +1467,108 @@ def fortaleza_crest(pen, x, y):
                 pen.rect(x + rx * u, y + ry * u, x + rx * u + u - 0.2, y + ry * u + u - 0.2, cmap[ch])
 
 
-def draw_einar(img, cx, cy, u, s=1.0):
-    """Einar recém-nascido deitado, visto de cima: camisa do Fortaleza, short e sapatinho brancos.
+def draw_jose(img, cx, cy, u, s=1.0):
+    """José recém-nascido sentadinho na cadeirinha de bebê (bebê conforto), visto de frente.
 
+    Branquinho, cabelinho de lado como o do pai, camisa do Fortaleza, short e sapatinho brancos.
     Coordenadas locais: origem no meio do peito.
     """
     pen = Pen(img, cx, cy, s)
-    sk = BABY_SKIN
-    br = math.sin(u * 2.4) * 0.8
-    kick = math.sin(u * 3.1)
-    wave = math.sin(u * 2.2 + 1)
-    # pernas gordinhas e sapatinhos brancos (chutando de leve)
+    sk = JOSE_SKIN
+    br = math.sin(u * 2.4) * 0.6
+    kick = math.sin(u * 3.4)
+    # cadeirinha: alça, base e concha acolchoada
+    pen.arc(-74, -150, 74, 6, 198, 342, "#2a2c33", 6)
+    pen.arc(-72, -148, 72, 4, 205, 335, "#4a4e5a", 2)
+    pen.ell(-66, 52, 66, 96, "#2a2c33")
+    pen.ell(-60, 56, 60, 88, "#3a3d47")
+    pen.rrect(-56, -132, 56, 74, 26, "#3a3d47")
+    pen.rrect(-48, -124, 48, 66, 22, "#646a7a")
+    pen.rrect(-42, -118, 42, 60, 18, "#767d8f")
+    pen.line([(-42, -40), (-42, 40)], "#5a6070", 2)
+    pen.line([(42, -40), (42, 40)], "#5a6070", 2)
+    # pernas dobradas para a frente e sapatinhos brancos
     for sx, k in ((-1, kick), (1, -kick)):
-        lx, ly = sx * 15, 72 + k * 2
-        pen.rrect(lx - 9, 50, lx + 9, ly + 4, 7, sk["base"] if sx < 0 else sk["shade"])
-        pen.rect(lx - 9, ly - 4, lx + 9, ly - 3, sk["shade"])
-        pen.ell(lx - 11, ly - 2, lx + 11, ly + 16, "#dcdcd6")
-        pen.ell(lx - 10, ly - 3, lx + 10, ly + 13, "#ffffff")
-        pen.line([(lx - 5, ly + 1), (lx + 5, ly + 1)], "#d4d4ce", 1)
-        pen.dot(lx - 5, ly + 3, "#ffffff")
+        lx = sx * 14
+        pen.rrect(lx - 9, 36, lx + 9, 54 + k, 7, sk["base"] if sx < 0 else sk["shade"])
+        pen.ell(lx - 12, 48 + k, lx + 12, 64 + k, "#dcdcd6")
+        pen.ell(lx - 11, 47 + k, lx + 11, 61 + k, "#ffffff")
+        pen.line([(lx - 6, 51 + k), (lx + 6, 51 + k)], "#d4d4ce", 1)
     # short branco
-    pen.rrect(-31, 26 + br, 31, 58, 8, "#f4f4f0")
-    pen.rect(-31, 26 + br, 31, 30 + br, "#e2e2dc")
-    pen.line([(0, 42), (0, 58)], "#d8d8d2", 1)
-    pen.line([(-31, 56), (-2, 58)], "#e2e2dc", 1)
-    pen.line([(2, 58), (31, 56)], "#e2e2dc", 1)
-    # bracinhos para os lados, mãozinhas fechadas
-    for sx, k in ((-1, wave), (1, -wave)):
-        x0, x1 = sorted((sx * 34, sx * 54))
-        pen.rrect(x0, -30 + k * 2, x1, -16 + k * 2, 6, sk["base"] if sx < 0 else sk["shade"])
-        pen.ell(sx * 54 - 7, -32 + k * 3, sx * 54 + 7, -18 + k * 3, sk["base"])
-        pen.dot(sx * 54 - sx * 2, -27 + k * 3, sk["shade"])
+    pen.rrect(-30, 20 + br, 30, 44, 8, "#f4f4f0")
+    pen.rect(-30, 20 + br, 30, 24 + br, "#e2e2dc")
+    pen.line([(0, 32), (0, 44)], "#d8d8d2", 1)
+    # bracinhos apoiados do lado
+    for sx in (-1, 1):
+        x0, x1 = sorted((sx * 30, sx * 42))
+        pen.rrect(x0, -24, x1, 14, 6, sk["base"] if sx < 0 else sk["shade"])
+        pen.ell(sx * 36 - 7, 8, sx * 36 + 7, 21, sk["base"])
     # camisa do Fortaleza: listras horizontais tricolor
-    top, bot = -40 + br * 0.5, 30 + br
+    top, bot = -40 + br * 0.5, 24 + br
     for i in range(12):
         y0 = top + i * 6
         if y0 > bot:
             break
-        pen.rect(-36, y0, 36, min(bot, y0 + 5), (FOR_BLUE, FOR_RED, FOR_WHITE)[i % 3])
-    # mangas curtas azuis com punho vermelho
+        pen.rect(-32, y0, 32, min(bot, y0 + 5), (FOR_BLUE, FOR_RED, FOR_WHITE)[i % 3])
     for sx in (-1, 1):
-        x0, x1 = sorted((sx * 28, sx * 42))
-        pen.rrect(x0, top + 1, x1, top + 20, 5, FOR_BLUE)
-        pen.rect(x0, top + 16, x1, top + 19, FOR_RED)
-    # gola careca branca
-    pen.ell(-14, top - 5, 14, top + 8, FOR_WHITE)
-    pen.ell(-10, top - 5, 10, top + 4, sk["shade"])
+        x0, x1 = sorted((sx * 26, sx * 40))
+        pen.rrect(x0, top + 1, x1, top + 18, 5, FOR_BLUE)
+        pen.rect(x0, top + 14, x1, top + 17, FOR_RED)
+    pen.ell(-13, top - 5, 13, top + 8, FOR_WHITE)
+    pen.ell(-9, top - 5, 9, top + 4, sk["shade"])
     # escudo do Fortaleza no peito esquerdo dele
-    fortaleza_crest(pen, 9, top + 11)
-    # cabeça grande de recém-nascido
-    hy = -76
-    pen.ell(-41, hy - 7, -30, hy + 12, sk["shade"])
-    pen.ell(30, hy - 7, 41, hy + 12, sk["shade"])
-    pen.ell(-36, hy - 37, 36, hy + 34, sk["shade"])
-    pen.ell(-35, hy - 37, 33, hy + 32, sk["base"])
-    pen.ell(-22, hy - 29, 2, hy - 11, sk["hi"])
-    # cabelinho (topete de recém-nascido)
-    for a in range(-10, 12, 4):
-        pen.arc(a - 4, hy - 43, a + 6, hy - 31, 180, 330, "#4a3226", 1.5)
-    # olhinhos fechados, dormindo feliz, bochechas rosadas
+    fortaleza_crest(pen, 4, top + 10)
+    # cinto da cadeirinha
     for sx in (-1, 1):
-        ex = sx * 13
-        pen.arc(ex - 6, hy - 2, ex + 6, hy + 6, 200, 340, "#4a2e24", 1.5)
-        pen.ell(ex - 7 + sx * 2, hy + 8, ex + 5 + sx * 2, hy + 16, mix(sk["base"], "#ef8f8a", 0.45))
-    pen.rect(-2, hy + 8, 1, hy + 10, sk["shade"])
-    pen.arc(-6, hy + 12, 6, hy + 20, 20, 160, "#b85a58", 1.5)
+        pen.line([(sx * 28, top - 2), (sx * 8, 14)], "#2f323b", 4)
+        pen.line([(sx * 28, top - 2), (sx * 8, 14)], "#4a4e5a", 1)
+    pen.rrect(-8, 10, 8, 20, 2, "#2f323b")
+    pen.rect(-4, 13, 4, 17, "#c8202a")
+    # cabeça grande de recém-nascido, branquinho
+    hy = -72
+    pen.ell(-39, hy - 6, -29, hy + 12, sk["shade"])
+    pen.ell(29, hy - 6, 39, hy + 12, sk["shade"])
+    pen.ell(-34, hy - 35, 34, hy + 32, sk["shade"])
+    pen.ell(-33, hy - 35, 31, hy + 30, sk["base"])
+    pen.ell(-20, hy - 26, 2, hy - 10, sk["hi"])
+    # cabelinho escuro penteado de lado, como o do pai
+    hair, hair_hi = "#1e1511", "#3d2b22"
+    pen.poly([(-31, hy - 18), (-26, hy - 30), (-12, hy - 37), (6, hy - 38), (22, hy - 33), (31, hy - 20),
+              (24, hy - 25), (10, hy - 29), (-4, hy - 28), (-18, hy - 22), (-27, hy - 12)], hair)
+    pen.poly([(-31, hy - 18), (-36, hy - 8), (-27, hy - 12)], hair)
+    pen.line([(-20, hy - 26), (-6, hy - 32), (12, hy - 33)], hair_hi, 1)
+    pen.line([(16, hy - 30), (14, hy - 37)], mix(hair, sk["base"], 0.45), 1)
+    # olhinhos abertos e brilhantes, bochechas rosadas, sorrisinho
+    blink = 1.0 if 1.9 < u < 2.02 else 0.0
+    for sx in (-1, 1):
+        ex = sx * 12
+        if blink:
+            pen.line([(ex - 4, hy + 1), (ex + 4, hy + 1)], "#3a2219", 1.5)
+        else:
+            pen.ell(ex - 3.5, hy - 3, ex + 3.5, hy + 4, "#2b1a12")
+            pen.dot(ex - 1.5, hy - 1.5, "#ffffff")
+        pen.ell(ex - 7 + sx * 3, hy + 7, ex + 4 + sx * 3, hy + 14, mix(sk["base"], "#ef8f8a", 0.4))
+    pen.rect(-1.5, hy + 7, 1, hy + 9, sk["shade"])
+    pen.arc(-5, hy + 10, 5, hy + 17, 20, 160, "#c06a66", 1.5)
 
 
-def scene_einar(t, u):
+def scene_jose(t, u):
     img = Image.new("RGB", (LW, LH))
-    img = morning_wall(img, 0.5)
     d = ImageDraw.Draw(img)
-    # mantinha macia com estrelinhas
-    d.rounded_rectangle([18, 120, 252, 470], radius=26, fill="#dfe9f6")
-    d.rounded_rectangle([24, 126, 246, 464], radius=22, outline="#ffffff", width=2)
-    r = random.Random(12)
-    for _ in range(26):
-        x, y = r.randint(34, 236), r.randint(136, 454)
-        d.rectangle([x, y, x + 1, y + 1], fill=r.choice(["#ffffff", "#ffd84d", "#9cc0ee"]))
-    # coraçõezinhos subindo
-    for i in range(6):
-        y = 420 - ((u * 14 + i * 70) % 320)
-        heart(img, 40 + (i * 37) % 190, int(y), 1, ["#ff7a95", "#ffffff", "#7fb4ff"][i % 3])
-    push = ease_io(P(u, 0, 5.5))
-    outlined(img, draw_einar, 135, int(304 - push * 4), u, s=1.48 + push * 0.04)
+    # quarto de maternidade (o mesmo azul da cena do Jarde)
+    grad(img, 0, LH - 1, "#dbe9f7", "#c4d8ee")
+    d.rectangle([0, 380, LW, LH], fill="#b6cbe2")
+    d.rectangle([0, 380, LW, 383], fill="#a7bed8")
+    d.rectangle([14, 70, 74, 130], fill="#ffffff")
+    d.rectangle([18, 74, 70, 126], fill="#a9cdee")
+    d.ellipse([206, 120, 240, 160], fill="#7fb4ff")
+    d.ellipse([212, 126, 219, 135], fill="#b9d6ff")
+    d.line([(223, 160), (218, 230)], fill="#7a8aa0")
+    for i in range(5):
+        y = 400 - ((u * 16 + i * 80) % 330)
+        heart(img, 30 + (i * 53) % 210, int(y), 1, ["#7fb4ff", "#ffffff", "#ff7a95"][i % 3])
+    push = ease_io(P(u, 0, 3.5))
+    outlined(img, draw_jose, 135, int(302 - push * 3), u, s=1.32 + push * 0.04)
     return img, []
 
 
@@ -1580,8 +1598,8 @@ def scene_fn(key, p):
         return lambda t, u: recv_scene(t, u, "mae", timeline.MSG_MAE, 50)
     if key == "jarde":
         return lambda t, u: recv_scene(t, u, "jarde", timeline.MSG_JARDE, 46)
-    if key == "einar":
-        return scene_einar
+    if key == "jose":
+        return scene_jose
     if key == "final":
         return scene_final
     raise KeyError(key)

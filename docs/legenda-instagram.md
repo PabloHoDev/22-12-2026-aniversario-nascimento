@@ -44,7 +44,7 @@ Quando minha família vence, eu venço também. ❤️
 6. Horas depois...
 7. (só na versão com o bebê) 08:36, chega a mensagem: o filho dele nasceu!
 8. Balão amarelo para a mãe: Feliz aniversário, mãe! Tenho muito orgulho da senhora. Mais tarde estaremos juntos comemorando.
-9. (só na versão com o bebê) E o Einar, meu sobrinho. (ele aparece recém-nascido, com a camisa do Fortaleza)
+9. (só na versão com o bebê) Bem-vindo, José. (ele aparece recém-nascido, sentadinho na cadeirinha, com a camisa do Fortaleza)
 10. (só na versão com o bebê) Balão para o Jarde: Einar nasceu no meu aniversário de casamento, 22/07, e o José nasceu no meu aniversário de noivado com a Caroline, 22/12. Difícil esquecer o aniversário dos dois prodígios kkk
 11. Obrigado por tudo, mãe. (versão da mãe) ou Naquele dia, a gente ia comemorar em dobro. (versão com o bebê)
 12. Quando minha família vence, eu venço também.
