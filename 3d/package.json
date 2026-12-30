@@ -10,7 +10,7 @@
   "license": "MIT",
   "type": "commonjs",
   "dependencies": {
-    "@fontsource/nunito": "^5.3.1",
+    "@fontsource/nunito": "^6.0.1",
     "playwright-core": "^1.66.1",
     "three": "^0.188.0"
   }
