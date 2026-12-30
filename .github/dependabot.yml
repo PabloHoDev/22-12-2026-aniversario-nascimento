@@ -1,11 +1,9 @@
 version: 2
+# A pasta 3d/ (versão experimental, parada no roteiro antigo) fica fora das atualizações de rotina.
+# Alertas e correções de segurança continuam valendo para ela.
 updates:
   - package-ecosystem: github-actions
     directory: /
-    schedule:
-      interval: monthly
-  - package-ecosystem: npm
-    directory: /3d
     schedule:
       interval: monthly
   - package-ecosystem: pip
