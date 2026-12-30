@@ -1,0 +1,11 @@
+# fotos pessoais de referência (não versionar)
+*.jpeg
+*.jpg
+*.png
+# saídas geradas
+out/
+__pycache__/
+.env*
+node_modules/
+# vídeos finais (pesados, fora do git)
+versoes-consolidadas/*.mp4
