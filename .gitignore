@@ -9,3 +9,6 @@ __pycache__/
 node_modules/
 # vídeos finais (pesados, fora do git)
 versoes-consolidadas/*.mp4
+
+# Vídeos e capas publicados na página (GitHub Pages)
+!videos/*.png

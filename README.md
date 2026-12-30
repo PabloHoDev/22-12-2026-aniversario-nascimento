@@ -1,5 +1,13 @@
 # 22/12
 
+### ▶️ [Assista ao vídeo aqui](https://pablohodev.github.io/22-12-2026-aniversario-nascimento/)
+
+<a href="https://pablohodev.github.io/22-12-2026-aniversario-nascimento/"><img src="videos/capa-homenagem-mae.png" alt="Capa do vídeo: 22.12, eu e minha mãe em pixel art, com a frase Quando minha família vence, eu venço também. Clique para assistir." width="270"></a>
+
+Duas versões, com som, direto no navegador: uma para a minha mãe e outra para ela e para o José.
+
+---
+
 Eram três da manhã do dia 22 de dezembro de 2026. Eu estava trabalhando, como em tantas outras madrugadas, com o
 código subindo na tela e a casa em silêncio. Olhei o relógio e a ficha caiu: já era 22.
 

@@ -1,0 +1,66 @@
+<!doctype html>
+<html lang="pt-BR">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>22/12 · Assista ao vídeo</title>
+<meta name="description" content="Um Reel em pixel art sobre a madrugada de 22/12/2026: o aniversário da minha mãe e o nascimento do José.">
+<meta property="og:title" content="22/12 · Quando minha família vence, eu venço também">
+<meta property="og:description" content="Um Reel em pixel art sobre a madrugada de 22/12/2026: o aniversário da minha mãe e o nascimento do José.">
+<meta property="og:image" content="videos/capa-homenagem-mae.png">
+<style>
+  @font-face { font-family: "Nunito"; src: url("assets/fonts/Nunito.ttf") format("truetype"); font-weight: 200 1000; font-display: swap; }
+  :root { --ceu: #0b0d2a; --ceu-2: #1f1a4a; --texto: #f4f1ea; --apoio: #c9c3d9; --sol: #ffd84d; }
+  * { box-sizing: border-box; margin: 0; }
+  body {
+    min-height: 100vh; font-family: "Nunito", system-ui, sans-serif; color: var(--texto);
+    background: linear-gradient(180deg, var(--ceu) 0%, var(--ceu-2) 55%, #6a3f78 100%) fixed;
+    padding: 48px 20px 64px;
+  }
+  main { max-width: 980px; margin: 0 auto; }
+  header { text-align: center; margin-bottom: 40px; }
+  .data { font-weight: 900; font-size: clamp(56px, 12vw, 104px); line-height: 1; color: var(--sol); letter-spacing: 2px; }
+  h1 { font-weight: 800; font-size: clamp(22px, 4vw, 30px); margin-top: 14px; }
+  .intro { color: var(--apoio); font-size: 18px; line-height: 1.55; max-width: 620px; margin: 16px auto 0; }
+  .videos { display: grid; grid-template-columns: repeat(auto-fit, minmax(280px, 1fr)); gap: 28px; }
+  figure { background: rgba(10, 12, 38, .55); border: 1px solid rgba(255, 255, 255, .08); border-radius: 18px; padding: 16px; }
+  video { display: block; width: 100%; aspect-ratio: 9 / 16; border-radius: 12px; background: #000; }
+  figcaption { margin-top: 14px; }
+  figcaption strong { display: block; font-size: 20px; font-weight: 800; }
+  figcaption span { color: var(--apoio); font-size: 15px; }
+  .frase { text-align: center; font-weight: 800; font-size: clamp(20px, 3.4vw, 26px); margin-top: 48px; line-height: 1.4; }
+  footer { text-align: center; margin-top: 28px; color: var(--apoio); font-size: 15px; }
+  footer a { color: var(--sol); }
+</style>
+</head>
+<body>
+<main>
+  <header>
+    <div class="data">22.12</div>
+    <h1>Mais uma madrugada trabalhando.</h1>
+    <p class="intro">Às três da manhã, olhei o relógio e lembrei: era o aniversário da minha mãe. Horas depois, o José nasceu.
+      Fiz este vídeo em pixel art para guardar esse dia.</p>
+  </header>
+
+  <section class="videos" aria-label="Vídeos">
+    <figure>
+      <video controls playsinline preload="metadata" poster="videos/capa-homenagem-mae.png">
+        <source src="videos/homenagem-mae.mp4" type="video/mp4">
+        Seu navegador não toca o vídeo. <a href="videos/homenagem-mae.mp4">Baixe aqui</a>.
+      </video>
+      <figcaption><strong>Para a minha mãe</strong><span>1 min 9 s · com som</span></figcaption>
+    </figure>
+    <figure>
+      <video controls playsinline preload="metadata" poster="videos/capa-homenagem-mae-e-bebe.png">
+        <source src="videos/homenagem-mae-e-bebe.mp4" type="video/mp4">
+        Seu navegador não toca o vídeo. <a href="videos/homenagem-mae-e-bebe.mp4">Baixe aqui</a>.
+      </video>
+      <figcaption><strong>Para a minha mãe e para o José</strong><span>1 min 33 s · com som</span></figcaption>
+    </figure>
+  </section>
+
+  <p class="frase">Quando minha família vence,<br>eu venço também.</p>
+  <footer><a href="https://github.com/PabloHoDev/22-12-2026-aniversario-nascimento">Leia o relato e veja como foi feito</a></footer>
+</main>
+</body>
+</html>
