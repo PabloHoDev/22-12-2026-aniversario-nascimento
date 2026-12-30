@@ -1572,6 +1572,102 @@ def scene_jose(t, u):
     return img, []
 
 
+EINAR_SKIN = {"base": "#f0c9a6", "shade": "#dcae8a", "deep": "#b98a6a", "hi": "#fbe2cb"}
+DINO, DINO_DK, DINO_HI, DINO_BELLY = "#5cb85c", "#3f8f45", "#86d27a", "#dff0b0"
+DINO_SPIKE = "#f29a3a"
+
+
+def draw_einar(img, cx, cy, u, s=1.0):
+    """Einar, o sobrinho, de pé com macacão de dinossauro (capuz com dentinhos, espinhos e rabo).
+
+    Coordenadas locais: origem no meio da barriga.
+    """
+    pen = Pen(img, cx, cy, s)
+    sk = EINAR_SKIN
+    hop = -abs(math.sin(u * 3.2)) * 4
+    wave = math.sin(u * 7.0) * 8
+    # rabo, atrás do corpo, saindo para a direita com espinhos
+    tail = [(18, 18), (44, 30), (66, 40), (78, 52), (60, 52), (38, 46), (16, 40)]
+    pen.poly([(x, y + hop * 0.3) for x, y in tail], DINO_DK)
+    pen.poly([(x, y + hop * 0.3 - 2) for x, y in tail[:4]] + [(40, 42 + hop * 0.3), (18, 34 + hop * 0.3)], DINO)
+    for tx, ty in ((36, 27), (54, 35), (68, 43)):
+        pen.poly([(tx - 5, ty + 2 + hop * 0.3), (tx + 1, ty - 8 + hop * 0.3), (tx + 5, ty + 3 + hop * 0.3)], DINO_SPIKE)
+    # perninhas com pezinhos de dinossauro (garrinhas brancas)
+    for sx in (-1, 1):
+        lx = sx * 14
+        pen.rrect(lx - 11, 30 + hop, lx + 11, 62, 8, DINO if sx < 0 else DINO_DK)
+        pen.ell(lx - 15, 54, lx + 15, 70, DINO_DK)
+        pen.ell(lx - 14, 53, lx + 14, 67, DINO)
+        for k in (-8, 0, 8):
+            pen.poly([(lx + k - 3, 64), (lx + k, 70), (lx + k + 3, 64)], "#ffffff")
+    # corpo do macacão e barriguinha clara
+    pen.rrect(-32, -36 + hop, 32, 42 + hop, 20, DINO_DK)
+    pen.rrect(-30, -36 + hop, 28, 40 + hop, 18, DINO)
+    pen.ell(-19, -24 + hop, 17, 36 + hop, DINO_BELLY)
+    for i, by in enumerate((-12, 0, 12, 24)):
+        pen.line([(-14 + abs(i - 1.5) * 2, by + hop), (12 - abs(i - 1.5) * 2, by + hop)], mix(DINO_BELLY, DINO, 0.35), 1)
+    # bracinhos: o esquerdo dele dá tchau
+    pen.rrect(-46, -28 + hop, -28, 6 + hop, 8, DINO)
+    pen.ell(-47, 0 + hop, -31, 15 + hop, sk["base"])
+    ax = 56 + wave * 0.35
+    pen.poly([(24, -30 + hop), (32, -20 + hop), (ax + 4, -42 + hop), (ax - 6, -50 + hop)], DINO_DK)
+    pen.ell(ax - 8, -62 + hop, ax + 8, -44 + hop, sk["base"])
+    pen.line([(ax - 4, -60 + hop), (ax - 6, -66 + hop)], sk["shade"], 2)
+    # capuz de dinossauro
+    hy = -74 + hop
+    for i, (sx_, sy_) in enumerate(((-22, -34), (-8, -42), (8, -42), (22, -34))):
+        pen.poly([(sx_ - 7, hy + sy_ + 6), (sx_, hy + sy_ - 8), (sx_ + 7, hy + sy_ + 6)], DINO_SPIKE)
+    pen.ell(-40, hy - 38, 40, hy + 36, DINO_DK)
+    pen.ell(-38, hy - 38, 37, hy + 33, DINO)
+    pen.ell(-30, hy - 34, -6, hy - 22, DINO_HI)
+    # olhinhos do dinossauro no alto do capuz
+    for sx in (-1, 1):
+        pen.ell(sx * 17 - 6, hy - 36, sx * 17 + 6, hy - 25, "#ffffff")
+        pen.ell(sx * 17 - 2, hy - 33, sx * 17 + 3, hy - 27, "#1d1a18")
+    # rosto na abertura do capuz
+    pen.ell(-28, hy - 20, 28, hy + 30, sk["shade"])
+    pen.ell(-27, hy - 20, 26, hy + 28, sk["base"])
+    pen.ell(-18, hy - 14, -2, hy - 4, sk["hi"])
+    # dentinhos brancos na borda do capuz
+    for k in range(-20, 21, 8):
+        yb = hy - 19 + abs(k) * 0.12
+        pen.poly([(k - 4, yb), (k, yb + 6), (k + 4, yb)], "#ffffff")
+    # franjinha escura por baixo dos dentes
+    pen.poly([(-14, hy - 17), (-6, hy - 12), (4, hy - 14), (-2, hy - 17)], "#5a3a26")
+    pen.poly([(2, hy - 17), (10, hy - 13), (16, hy - 16), (12, hy - 18)], "#5a3a26")
+    # olhos fechadinhos de alegria, bochechas e sorriso aberto
+    for sx in (-1, 1):
+        ex = sx * 10
+        pen.arc(ex - 5, hy - 1, ex + 5, hy + 7, 200, 340, "#2b1a12", 1.6)
+        pen.ell(ex - 6 + sx * 3, hy + 8, ex + 4 + sx * 3, hy + 14, mix(sk["base"], "#ef8f8a", 0.45))
+    pen.rect(-1.5, hy + 6, 1, hy + 8, sk["shade"])
+    pen.poly([(-7, hy + 13), (7, hy + 13), (4, hy + 19), (-4, hy + 19)], "#9b3b3a")
+    pen.rect(-5, hy + 13, 5, hy + 14.5, "#ffffff")
+    pen.ell(-3, hy + 16, 3, hy + 19, "#e6787a")
+
+
+def scene_einar(t, u):
+    img = Image.new("RGB", (LW, LH))
+    d = ImageDraw.Draw(img)
+    # sala clara e quente, tapete de brincar
+    grad(img, 0, LH - 1, "#f6e6cf", "#ead3b4")
+    d.rectangle([0, 372, LW, LH], fill="#d9bf9b")
+    d.rectangle([0, 372, LW, 375], fill="#c9ad87")
+    d.ellipse([40, 380, 230, 440], fill="#9fd3a0")
+    d.ellipse([52, 386, 218, 432], fill="#b5e0ae")
+    # bloquinhos de brinquedo
+    for bx, col in ((18, "#7fb4ff"), (42, "#ff9a6a")):
+        d.rectangle([bx, 352, bx + 22, 374], fill=col)
+        d.rectangle([bx + 3, 355, bx + 19, 371], outline="#ffffff")
+    d.rectangle([30, 330, 50, 351], fill="#f2c230")
+    for i in range(5):
+        y = 400 - ((u * 16 + i * 80) % 330)
+        heart(img, 30 + (i * 53) % 210, int(y), 1, ["#5cb85c", "#ffffff", "#ff7a95"][i % 3])
+    push = ease_io(P(u, 0, 3.0))
+    outlined(img, draw_einar, 128, int(300 - push * 3), u, s=1.25 + push * 0.04)
+    return img, []
+
+
 # --------------------------------------------------------------- roteiro
 sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
 import timeline  # noqa: E402
@@ -1600,6 +1696,8 @@ def scene_fn(key, p):
         return lambda t, u: recv_scene(t, u, "jarde", timeline.MSG_JARDE, 46)
     if key == "jose":
         return scene_jose
+    if key == "einar":
+        return scene_einar
     if key == "final":
         return scene_final
     raise KeyError(key)

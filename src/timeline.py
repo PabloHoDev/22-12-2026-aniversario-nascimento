@@ -37,6 +37,7 @@ def build(v):
     if v == "ambos":
         sc += [
             ("jose", 3.5, {}, [(0.4, 3.3, "Bem-vindo, José.", "top")]),
+            ("einar", 3.0, {}, [(0.3, 2.8, "E o Einar, meu sobrinho.", "top")]),
             ("send", 10.6, {"to": "Jarde", "msg": MSG_JARDE, "f": 46, "type": 4.2, "hold": 5.4, "yellow": False}, []),
             ("jarde", 5.5, {}, []),
         ]
